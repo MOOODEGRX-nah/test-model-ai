@@ -1,11 +1,1789 @@
-مِقياسLLM BENCH
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#080B11">
+<title>مِقياس — اختبار الموديلات وقياس قوة الكرت</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23080B11'/%3E%3Cpath d='M6 20 L12 20 L15 10 L18 24 L21 16 L26 16' stroke='%233AF2A2' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ============ 1. TOKENS ============ */
+:root{
+  --bg0:#080B11; --bg1:#0D1119; --surface:#111726; --surface2:#182136;
+  --line:#1E2A40; --line2:#2C3D5C;
+  --text:#E9EEF7; --muted:#94A1B9; --faint:#5D6B85;
+  --green:#3AF2A2; --cyan:#2BD9FE; --amber:#FFB224; --red:#FF5C6C;
+  --blue:#5D8BFF; --magenta:#E86BF7; --teal:#35E0C8; --lime:#9BE86B;
+  --c:var(--green);
+  --sans:'IBM Plex Sans Arabic',system-ui,'Segoe UI',Tahoma,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,'Courier New',monospace;
+  --nav-h:62px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--bg0);color:var(--text);min-height:100vh;overflow-x:hidden;font-size:15px;line-height:1.7}
+body.locked{overflow:hidden}
+::selection{background:rgba(58,242,162,.28);color:#fff}
+*{scrollbar-width:thin;scrollbar-color:#26324B transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#22304A;border-radius:8px;border:2px solid var(--bg0)}
+::-webkit-scrollbar-thumb:hover{background:#35526E}
+button{font-family:inherit}
+input,select,textarea{font-family:inherit}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:6px}
+.mono{font-family:var(--mono)}
+.num{direction:ltr;display:inline-block;font-family:var(--mono);unicode-bidi:isolate}
+.ic{flex:none;vertical-align:-3px}
+.spin{animation:rot 1s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
 
-الاختبار
-لوحة القياس
-الإعدادات
+/* ============ 2. BACKGROUND ============ */
+.bg-fx{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.bg-fx .glow{position:absolute;border-radius:50%;filter:blur(90px)}
+.bg-fx .ga{width:560px;height:560px;top:-180px;left:-140px;background:radial-gradient(circle,rgba(58,242,162,.13),transparent 65%);animation:drift 26s ease-in-out infinite alternate}
+.bg-fx .gb{width:640px;height:640px;bottom:-260px;right:-180px;background:radial-gradient(circle,rgba(43,217,254,.10),transparent 65%);animation:drift 32s ease-in-out infinite alternate-reverse}
+@keyframes drift{to{transform:translate(50px,36px)}}
+.bg-fx .gridlines{position:absolute;inset:0;background-image:linear-gradient(rgba(120,150,200,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(120,150,200,.045) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,#000 30%,transparent 100%)}
+.bg-fx .noise{position:absolute;inset:0;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E")}
 
-…
+/* ============ 3. TOPBAR / TABBAR ============ */
+.topbar{position:fixed;top:0;inset-inline:0;height:var(--nav-h);z-index:50;display:flex;align-items:center;gap:14px;padding-inline:20px;background:rgba(9,12,18,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-txt{display:flex;flex-direction:column;line-height:1.25}
+.brand-name{font-weight:700;font-size:17px}
+.brand-sub{font-family:var(--mono);font-size:8.5px;letter-spacing:2.5px;color:var(--faint)}
+.mainnav{display:flex;gap:4px;margin-inline:auto}
+.mainnav a{display:flex;align-items:center;gap:8px;padding:8px 15px;border-radius:10px;color:var(--muted);font-weight:600;font-size:13.5px;transition:.18s}
+.mainnav a:hover{background:var(--surface);color:var(--text)}
+.mainnav a.active{background:rgba(58,242,162,.1);color:var(--green)}
+.pill{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 13px;background:var(--surface);cursor:pointer;transition:.18s;color:var(--text)}
+.pill:hover{border-color:var(--line2)}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+.pill.ok .dot{background:var(--green);box-shadow:0 0 8px rgba(58,242,162,.7)}
+.pill.err .dot{background:var(--red);box-shadow:0 0 8px rgba(255,92,108,.7)}
+.pill.busy .dot{background:var(--amber);box-shadow:0 0 8px rgba(255,178,36,.7);animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.pill-name{font-size:12.5px;font-weight:600}
+.pill-state{font-size:10.5px;color:var(--faint)}
+.tabbar{display:none}
 
-الاختبار
-لوحة القياس
-الإعدادات
+/* ============ 4. LAYOUT / SHARED ============ */
+main{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:calc(var(--nav-h) + 26px) 22px 70px}
+.view{display:none}
+.view.active{display:block;animation:viewIn .35s ease both}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.page-title{font-size:26px;font-weight:700;letter-spacing:-.3px}
+.page-title .t-accent{background:linear-gradient(90deg,var(--green),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.page-sub{color:var(--muted);font-size:13.5px;margin-top:3px}
+.mini-stats{font-size:11.5px;color:var(--faint);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mini-stats b{color:var(--muted);font-weight:600}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 17px;border-radius:11px;border:1px solid transparent;font-weight:600;font-size:13.5px;cursor:pointer;transition:.18s;color:var(--text);background:var(--surface);white-space:nowrap}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important}
+.btn-primary{background:linear-gradient(135deg,var(--green),var(--cyan));color:#04160E;box-shadow:0 4px 20px rgba(58,242,162,.22)}
+.btn-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 26px rgba(43,217,254,.3);filter:brightness(1.06)}
+.btn-ghost{border-color:var(--line)}
+.btn-ghost:hover:not(:disabled){border-color:var(--line2);background:var(--surface2)}
+.btn-cyan{background:rgba(43,217,254,.1);border-color:rgba(43,217,254,.35);color:var(--cyan)}
+.btn-cyan:hover:not(:disabled){background:rgba(43,217,254,.18)}
+.btn-green{background:rgba(58,242,162,.1);border-color:rgba(58,242,162,.35);color:var(--green)}
+.btn-green:hover:not(:disabled){background:rgba(58,242,162,.2)}
+.btn-danger{background:rgba(255,92,108,.07);border-color:rgba(255,92,108,.3);color:var(--red)}
+.btn-danger:hover:not(:disabled){background:rgba(255,92,108,.15)}
+.btn-sm{padding:7px 13px;font-size:12.5px;border-radius:9px}
+.icon-btn{width:32px;height:32px;border-radius:9px;display:inline-grid;place-items:center;color:var(--muted);border:none;background:transparent;cursor:pointer;transition:.15s;flex:none}
+.icon-btn:hover{background:var(--surface2);color:var(--text)}
+.icon-btn.danger:hover{background:rgba(255,92,108,.12);color:var(--red)}
+.count-tag{font-family:var(--mono);font-size:11px;background:rgba(4,22,14,.28);padding:1px 8px;border-radius:99px}
+.btn-ghost .count-tag,.btn-green .count-tag{background:rgba(255,255,255,.07)}
+
+.banner{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border-radius:13px;border:1px solid;margin-bottom:18px;font-size:13px;line-height:1.8;animation:viewIn .4s ease both}
+.banner .b-ic{margin-top:3px}
+.banner.info{background:rgba(93,139,255,.07);border-color:rgba(93,139,255,.28)}
+.banner.info .b-ic{color:var(--blue)}
+.banner.warn{background:rgba(255,178,36,.06);border-color:rgba(255,178,36,.3)}
+.banner.warn .b-ic{color:var(--amber)}
+.banner a{color:var(--green);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.banner .b-body{flex:1;color:var(--muted)}
+.banner .b-body b{color:var(--text)}
+.banner .b-act{flex:none;align-self:center}
+
+.empty{padding:64px 20px;text-align:center;color:var(--faint)}
+.empty .ic{opacity:.4;margin-bottom:14px}
+.empty h3{color:var(--muted);font-size:16px;margin-bottom:6px}
+.empty p{font-size:13px;margin-bottom:18px}
+
+/* ============ 5. HOME ============ */
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 16px;align-items:center}
+.search{flex:1;min-width:220px;position:relative}
+.search .ic{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none}
+.search input{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 40px 10px 44px;color:var(--text);font-size:13.5px;transition:.18s}
+.search input:focus{outline:none;border-color:rgba(43,217,254,.55);box-shadow:0 0 0 3px rgba(43,217,254,.12)}
+.search kbd{position:absolute;inset-inline-end:11px;top:50%;transform:translateY(-50%);font-family:var(--mono);font-size:10px;color:var(--faint);border:1px solid var(--line);border-radius:5px;padding:1px 7px;background:var(--bg1)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:14px}
+.chip{white-space:nowrap;padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:7px}
+.chip:hover{border-color:var(--line2);color:var(--text)}
+.chip .cnt{font-family:var(--mono);font-size:9.5px;color:var(--faint)}
+.chip.active{color:var(--c);border-color:var(--line2);background:var(--surface2);border-color:color-mix(in srgb,var(--c) 45%,transparent);background:color-mix(in srgb,var(--c) 11%,transparent)}
+.chip.active .cnt{color:var(--c);opacity:.7}
+
+.pgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(310px,1fr))}
+.pcard{background:linear-gradient(180deg,var(--surface),#0F1420);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:11px;position:relative;transition:.2s;animation:cardIn .5s ease both;animation-delay:calc(var(--i)*45ms)}
+@keyframes cardIn{from{opacity:0;transform:translateY(14px)}}
+.pcard:hover{transform:translateY(-3px);border-color:var(--line2);border-color:color-mix(in srgb,var(--c) 38%,transparent);box-shadow:0 14px 32px rgba(0,0,0,.38)}
+.pcard.running{border-color:rgba(58,242,162,.6);box-shadow:0 0 0 1px rgba(58,242,162,.35),0 0 26px rgba(58,242,162,.12)}
+.pcard-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;color:var(--c);background:var(--surface2);border:1px solid var(--line2);background:color-mix(in srgb,var(--c) 11%,transparent);border-color:color-mix(in srgb,var(--c) 30%,transparent)}
+.pcard-tools{display:flex;gap:2px;align-items:center}
+.diff{display:flex;gap:3px;margin-inline-end:6px}
+.diff i{width:5px;height:5px;border-radius:50%;background:var(--line2)}
+.diff i.on{background:var(--amber)}
+.pcard h3{font-size:16px;font-weight:700}
+.custom-tag{font-size:9.5px;color:var(--cyan);border:1px solid rgba(43,217,254,.35);padding:1px 7px;border-radius:99px;margin-inline-start:7px;vertical-align:2px;font-weight:600}
+.ptext{color:var(--muted);font-size:12.8px;line-height:1.95;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.ptext.expanded{-webkit-line-clamp:unset;display:block}
+.pmeta{display:flex;gap:12px;font-size:10.8px;color:var(--faint);flex-wrap:wrap}
+.pmeta span{display:inline-flex;align-items:center;gap:5px}
+.pfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:12px;margin-top:auto}
+.lastrun{font-size:10.8px;color:var(--faint)}
+.lastrun b{font-family:var(--mono);color:var(--green);font-weight:600;font-size:11.5px;direction:ltr;display:inline-block}
+
+/* ============ 6. DASHBOARD ============ */
+.statgrid{display:grid;gap:13px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px;animation:cardIn .5s ease both;animation-delay:calc(var(--i)*60ms)}
+.stat-label{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:7px;font-weight:600}
+.stat-label .ic{color:var(--c)}
+.stat-val{font-family:var(--mono);font-size:29px;font-weight:600;color:var(--c);direction:ltr;margin:7px 0 1px;line-height:1.2}
+.stat-unit{font-size:10.5px;color:var(--faint)}
+.stat-sub{font-size:10.8px;color:var(--faint);margin-top:7px;border-top:1px dashed var(--line);padding-top:7px}
+.dash-grid{display:grid;grid-template-columns:1.85fr 1fr;gap:13px;margin-top:13px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.panel-head h2{font-size:15px;font-weight:700;display:flex;align-items:center;gap:9px}
+.panel-head h2 .ic{color:var(--green)}
+.seg{display:flex;gap:3px;background:var(--bg1);border-radius:10px;padding:3px;border:1px solid var(--line)}
+.seg button{padding:5px 12px;border-radius:8px;font-size:11.5px;font-weight:600;color:var(--muted);border:none;background:transparent;cursor:pointer;transition:.15s}
+.seg button.active{background:var(--surface2);color:var(--c)}
+.chart-wrap{direction:ltr}
+.chart-wrap svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:16px;font-size:10.8px;color:var(--faint);margin-top:10px;flex-wrap:wrap;direction:rtl}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block;vertical-align:-1px;margin-inline-end:6px}
+.sw-real{background:linear-gradient(180deg,var(--green),rgba(58,242,162,.4))}
+.sw-sim{background:repeating-linear-gradient(45deg,rgba(58,242,162,.85) 0 2px,rgba(58,242,162,.12) 2px 5px);border:1px solid rgba(58,242,162,.5)}
+.ratio{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.ratio-row{display:flex;align-items:center;gap:10px;font-size:11.5px}
+.ratio-row .r-label{width:88px;color:var(--muted);font-weight:600;flex:none}
+.ratio-row .r-track{flex:1;height:9px;border-radius:99px;background:var(--bg1);overflow:hidden}
+.ratio-row .r-fill{height:100%;border-radius:99px;min-width:3px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.ratio-row .r-val{width:86px;text-align:left;font-family:var(--mono);font-size:11px;color:var(--muted);direction:ltr;flex:none}
+.ratio-note{font-size:11px;color:var(--faint)}
+.ratio-note b{color:var(--cyan);font-family:var(--mono);direction:ltr;display:inline-block}
+.dev-hero{display:flex;align-items:center;gap:14px;padding:14px;border-radius:13px;background:linear-gradient(120deg,rgba(58,242,162,.08),rgba(43,217,254,.07));border:1px solid rgba(58,242,162,.22);margin-bottom:8px}
+.dev-hero .ic{color:var(--green)}
+.dev-type{font-size:17px;font-weight:700}
+.dev-sub{font-size:11.5px;color:var(--muted)}
+.dev-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 2px;border-bottom:1px dashed var(--line);font-size:12.5px}
+.dev-row:last-of-type{border-bottom:none}
+.dev-row .d-label{display:flex;align-items:center;gap:9px;color:var(--muted)}
+.dev-row .d-label .ic{color:var(--faint)}
+.dev-row .d-val{font-weight:600;font-size:12.5px;text-align:left;direction:ltr;max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dev-row .d-val.rtl{direction:rtl}
+.dev-note{font-size:10.5px;color:var(--faint);line-height:1.9;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+.server-box{margin-top:12px;background:var(--bg1);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:12px;display:flex;flex-direction:column;gap:6px}
+.server-box .s-row{display:flex;justify-content:space-between;gap:10px}
+.server-box .s-row span:first-child{color:var(--faint)}
+.server-box .s-row b{font-weight:600}
+.hist-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.select-wrap{position:relative}
+.select-wrap select{appearance:none;-webkit-appearance:none;background:var(--bg1);border:1px solid var(--line);border-radius:9px;padding:7px 13px 7px 32px;color:var(--text);font-size:12.5px;cursor:pointer}
+.select-wrap .ic{position:absolute;inset-inline-end:9px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:13px}
+table{width:100%;min-width:820px;border-collapse:collapse}
+th{font-size:10.8px;color:var(--faint);font-weight:600;text-align:start;padding:10px 13px;background:var(--bg1);white-space:nowrap}
+td{padding:10px 13px;border-top:1px solid var(--line);font-size:12.5px;vertical-align:middle}
+tbody tr.data-row{cursor:pointer;transition:.12s}
+tbody tr.data-row:hover{background:rgba(24,33,54,.5)}
+td .num{font-size:12px}
+.t-title{font-weight:600;font-size:12.8px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.sim-tag{font-size:9px;font-weight:700;color:var(--amber);border:1px solid rgba(255,178,36,.4);background:rgba(255,178,36,.08);padding:0 6px;border-radius:99px}
+.est-tag{font-size:9px;font-weight:600;color:var(--faint);border:1px solid var(--line2);padding:0 6px;border-radius:99px}
+.t-model{font-family:var(--mono);font-size:11px;color:var(--muted);direction:ltr;display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.c-gen{color:var(--green)} .c-read{color:var(--cyan)} .c-ttft{color:var(--amber)}
+.chev{transition:.2s;color:var(--faint)}
+tr.open .chev{transform:rotate(180deg);color:var(--green)}
+.run-detail td{padding:0;border-top:none}
+.run-detail-inner{background:#070A0F;padding:15px 18px;font-family:var(--mono),'IBM Plex Sans Arabic',monospace;font-size:11.8px;line-height:2;white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto;color:#C7D4E8;border-top:1px dashed var(--line)}
+.run-detail-meta{display:flex;gap:14px;flex-wrap:wrap;padding:9px 18px;background:var(--bg1);font-size:10.5px;color:var(--faint);border-top:1px dashed var(--line)}
+.run-detail-meta b{color:var(--muted);font-family:var(--mono);direction:ltr;display:inline-block}
+
+/* ============ 7. SETTINGS ============ */
+.prov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:10px}
+.prov-card{padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);cursor:pointer;display:flex;flex-direction:column;gap:9px;align-items:flex-start;transition:.18s;text-align:start;color:var(--text)}
+.prov-card:hover{transform:translateY(-2px);border-color:var(--line2)}
+.prov-card.selected{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 6px 22px rgba(0,0,0,.3);background:var(--surface2);background:color-mix(in srgb,var(--c) 6%,var(--surface))}
+.prov-ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--c);background:var(--surface2);background:color-mix(in srgb,var(--c) 12%,transparent)}
+.prov-name{font-size:14px;font-weight:700}
+.prov-port{font-family:var(--mono);font-size:10px;color:var(--faint);direction:ltr}
+.prov-check{position:absolute;top:10px;inset-inline-end:10px;color:var(--c)}
+.prov-card{position:relative}
+.config-panel{margin-top:16px}
+.prog-head{display:flex;align-items:center;gap:15px;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:18px;flex-wrap:wrap}
+.prog-ic{width:48px;height:48px;border-radius:13px;display:grid;place-items:center;color:var(--c);background:var(--surface2);background:color-mix(in srgb,var(--c) 13%,transparent);border:1px solid color-mix(in srgb,var(--c) 30%,transparent);flex:none}
+.prog-name{font-size:20px;font-weight:700;line-height:1.3}
+.prog-desc{font-size:12px;color:var(--muted)}
+.prog-default{margin-inline-start:auto;font-family:var(--mono);font-size:10.5px;color:var(--faint);background:var(--bg1);border:1px solid var(--line);padding:5px 11px;border-radius:8px;direction:ltr}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.field label{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:7px}
+.field label .opt{font-size:10px;color:var(--faint);font-weight:400}
+.field input,.field select,.field textarea{width:100%;background:var(--bg1);border:1px solid var(--line);border-radius:11px;padding:10px 14px;color:var(--text);font-size:13.5px;transition:.18s}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:rgba(43,217,254,.55);box-shadow:0 0 0 3px rgba(43,217,254,.12)}
+.field input.ltr{direction:ltr;text-align:left;font-family:var(--mono);font-size:12.5px}
+.field.full{grid-column:1/-1}
+.field .hintline{font-size:10.5px;color:var(--faint);margin-top:6px;display:flex;gap:6px;align-items:flex-start;line-height:1.7}
+.field .hintline .ic{margin-top:2px;color:var(--faint)}
+.key-wrap{position:relative}
+.key-wrap input{padding-inline-end:42px}
+.key-wrap .icon-btn{position:absolute;inset-inline-end:5px;top:50%;transform:translateY(-50%)}
+.model-wrap{display:flex;gap:8px}
+.model-wrap input{flex:1}
+.settings-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.check-result{margin-top:16px;border-radius:13px;padding:15px 17px;border:1px solid;font-size:13px;animation:viewIn .3s ease both}
+.check-result.pending{background:rgba(43,217,254,.06);border-color:rgba(43,217,254,.3);color:var(--cyan);display:flex;align-items:center;gap:10px}
+.check-result.ok{background:rgba(58,242,162,.06);border-color:rgba(58,242,162,.32)}
+.check-result.err{background:rgba(255,92,108,.06);border-color:rgba(255,92,108,.32)}
+.cr-head{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px}
+.check-result.ok .cr-head{color:var(--green)}
+.check-result.err .cr-head{color:var(--red)}
+.cr-meta{display:flex;gap:16px;flex-wrap:wrap;margin-top:9px;font-size:11.5px;color:var(--muted)}
+.cr-meta b{font-family:var(--mono);color:var(--text);direction:ltr;display:inline-block;font-weight:600}
+.cr-models{display:flex;gap:6px;flex-wrap:wrap;margin-top:11px}
+.model-chip{font-family:var(--mono);font-size:11px;padding:4px 11px;border-radius:8px;border:1px solid var(--line);background:var(--bg1);color:var(--muted);cursor:pointer;transition:.15s;direction:ltr}
+.model-chip:hover{border-color:rgba(58,242,162,.5);color:var(--green)}
+.cr-err-msg{margin-top:8px;color:var(--muted);line-height:1.8}
+.cr-hint{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.9;border-top:1px dashed var(--line);padding-top:10px}
+.cmd-block{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#070A0F;border:1px solid var(--line);border-radius:9px;padding:7px 12px;margin-top:8px;font-family:var(--mono);font-size:11px;direction:ltr;color:#9FE8C8}
+.cmd-block small{color:var(--faint);font-size:9px;flex:none}
+
+/* ============ 8. DRAWER ============ */
+.backdrop{position:fixed;inset:0;background:rgba(4,7,12,.62);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:80;opacity:0;transition:.25s}
+.backdrop.show{opacity:1}
+.drawer{position:fixed;top:0;bottom:0;left:0;width:min(560px,100vw);background:var(--bg1);border-right:1px solid var(--line2);z-index:81;display:flex;flex-direction:column;transform:translateX(-103%);transition:transform .3s cubic-bezier(.2,.8,.25,1);box-shadow:20px 0 60px rgba(0,0,0,.5)}
+.drawer.open{transform:translateX(0)}
+.drawer-head{padding:15px 18px 12px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.drawer-title{font-size:15px;font-weight:700;line-height:1.5}
+.drawer-chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}
+.d-chip{font-size:10px;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted);background:var(--surface);display:inline-flex;align-items:center;gap:5px}
+.d-chip.mono{font-family:var(--mono);direction:ltr}
+.d-chip.st-run{color:var(--amber);border-color:rgba(255,178,36,.4)}
+.d-chip.st-run .dot{width:6px;height:6px;border-radius:50%;background:var(--amber);animation:pulse 1s infinite}
+.d-chip.st-done{color:var(--green);border-color:rgba(58,242,162,.4)}
+.d-chip.st-err{color:var(--red);border-color:rgba(255,92,108,.4)}
+.d-chip.st-stop{color:var(--muted)}
+.d-chip.st-sim{color:var(--amber);border-color:rgba(255,178,36,.35)}
+.metric-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;padding:11px 14px;border-bottom:1px solid var(--line)}
+.metric{background:var(--bg0);border:1px solid var(--line);border-radius:10px;padding:7px 9px;min-width:0}
+.metric .m-label{font-size:8.8px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metric .m-val{font-family:var(--mono);font-size:15.5px;font-weight:600;color:var(--c);direction:ltr;line-height:1.4;white-space:nowrap}
+.metric .m-unit{font-size:8px;color:var(--faint)}
+.run-queue{max-height:172px;overflow:auto;padding:9px 13px;border-bottom:1px solid var(--line);display:none}
+.run-queue.show{display:block}
+.q-row{display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:8px;font-size:12px;color:var(--muted)}
+.q-row .q-ic{width:15px;display:grid;place-items:center;flex:none}
+.q-row .q-title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q-row .q-tps{font-family:var(--mono);font-size:10.5px;color:var(--green);direction:ltr}
+.q-row.q-running{background:rgba(58,242,162,.07);color:var(--text)}
+.q-row.q-running .q-ic{color:var(--amber)}
+.q-row.q-done .q-ic{color:var(--green)}
+.q-row.q-error .q-ic{color:var(--red)}
+.q-row.q-cancel .q-ic,.q-row.q-skip .q-ic{color:var(--faint)}
+.q-row.q-pending .q-ic{color:var(--faint)}
+.console-head{display:flex;align-items:center;gap:6px;padding:8px 15px;background:#0A0E15;border-bottom:1px solid var(--line)}
+.console-head i{width:10px;height:10px;border-radius:50%}
+.console-head .d1{background:#FF5C6C}.console-head .d2{background:#FFB224}.console-head .d3{background:#3AF2A2}
+.console-head span{margin-inline-start:auto;font-family:var(--mono);font-size:9.5px;color:var(--faint);direction:ltr}
+.console-wrap{flex:1;position:relative;display:flex;flex-direction:column;min-height:120px}
+.console{flex:1;overflow-y:auto;padding:16px 18px;background:#070A0F;color:#C9D6E8;font-family:var(--mono),'IBM Plex Sans Arabic',monospace;font-size:12.3px;line-height:2.05;white-space:pre-wrap;word-break:break-word}
+.caret{display:inline-block;width:8px;height:15px;background:var(--green);vertical-align:-2px;animation:blink 1s steps(1) infinite;border-radius:2px}
+@keyframes blink{50%{opacity:0}}
+.resume-chip{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:2}
+.drawer-error{margin:12px 14px 0;padding:12px 14px;border-radius:11px;background:rgba(255,92,108,.07);border:1px solid rgba(255,92,108,.32);font-size:12px;line-height:1.9;color:var(--muted)}
+.drawer-error b{color:var(--red);display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:4px}
+.drawer-error .cmd-block{color:#FFC9CF}
+.drawer-summary{padding:14px 18px;border-top:1px solid var(--line);background:var(--surface);display:none}
+.drawer-summary.show{display:block;animation:viewIn .35s ease both}
+.sum-big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sum-big .s-val{font-family:var(--mono);font-size:30px;font-weight:600;color:var(--green);direction:ltr}
+.sum-big .s-label{font-size:12px;color:var(--muted)}
+.sum-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.sum-chip{font-size:10.8px;color:var(--muted);background:var(--bg1);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+.sum-chip b{font-family:var(--mono);color:var(--text);direction:ltr;display:inline-block;font-weight:600}
+.sum-note{font-size:10.5px;color:var(--faint);margin-top:10px;line-height:1.8}
+.drawer-foot{padding:12px 14px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.drawer-foot .spacer{flex:1}
+
+/* ============ 9. MODAL / TOAST / TIP ============ */
+.modal-backdrop{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:20px;background:rgba(4,7,12,.66);backdrop-filter:blur(4px);animation:fadeIn .2s ease both}
+@keyframes fadeIn{from{opacity:0}}
+.modal{width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--bg1);border:1px solid var(--line2);border-radius:18px;padding:22px;animation:pop .28s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes pop{from{opacity:0;transform:scale(.94) translateY(12px)}}
+.modal h2{font-size:17px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.modal h2 .ic{color:var(--green)}
+.modal .form-grid{grid-template-columns:1fr 1fr}
+.modal textarea{min-height:120px;resize:vertical;line-height:1.9}
+.modal-foot{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+#toasts{position:fixed;bottom:18px;inset-inline-start:18px;z-index:120;display:flex;flex-direction:column;gap:10px;max-width:min(370px,calc(100vw - 30px))}
+.toast{display:flex;align-items:center;gap:11px;background:var(--surface2);border:1px solid var(--line2);border-inline-start:3px solid var(--c);border-radius:12px;padding:11px 14px;box-shadow:0 12px 34px rgba(0,0,0,.45);animation:toastIn .3s cubic-bezier(.2,.9,.3,1.15) both;font-size:12.8px}
+.toast.out{animation:toastOut .25s ease both}
+@keyframes toastIn{from{opacity:0;transform:translateY(14px) scale(.96)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(8px)}}
+.toast .t-ic{color:var(--c);flex:none}
+.toast .t-msg{flex:1;line-height:1.6}
+.toast .t-act{color:var(--green);font-weight:700;font-size:12.5px;background:none;border:none;cursor:pointer;padding:4px 6px;flex:none}
+.toast .t-act:hover{text-decoration:underline}
+#tip{position:fixed;z-index:130;pointer-events:none;background:#0C1119;border:1px solid var(--line2);border-radius:11px;padding:10px 13px;font-size:11.5px;max-width:250px;box-shadow:0 14px 34px rgba(0,0,0,.5);opacity:0;transition:opacity .12s;direction:rtl}
+#tip.show{opacity:1}
+#tip .tt-title{font-weight:700;font-size:12px;margin-bottom:3px}
+#tip .tt-val{font-family:var(--mono);font-size:15px;font-weight:600;direction:ltr;display:block;margin:2px 0}
+#tip .tt-sub{color:var(--faint);font-size:10px}
+
+/* ============ 10. RESPONSIVE ============ */
+@media (max-width:1100px){.dash-grid{grid-template-columns:1fr}}
+@media (max-width:860px){
+  .mainnav{display:none}
+  .tabbar{display:flex;position:fixed;bottom:0;inset-inline:0;z-index:60;background:rgba(9,12,18,.9);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  .tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px 8px;font-size:10px;font-weight:600;color:var(--faint);transition:.15s}
+  .tabbar a.active{color:var(--green)}
+  .tabbar a.active .ic{filter:drop-shadow(0 0 6px rgba(58,242,162,.6))}
+  main{padding-bottom:118px}
+  #toasts{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .metric-strip{grid-template-columns:repeat(3,1fr)}
+}
+@media (max-width:700px){
+  .form-grid,.modal .form-grid{grid-template-columns:1fr}
+  .page-title{font-size:22px}
+  .pill-state{display:none}
+  .topbar{padding-inline:14px}
+  main{padding-inline:14px}
+  .prog-default{display:none}
+  .drawer{width:100vw;border-right:none}
+}
+@media (max-width:420px){.pill-name{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.brand-sub{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="bg-fx" aria-hidden="true">
+  <div class="glow ga"></div><div class="glow gb"></div>
+  <div class="gridlines"></div><div class="noise"></div>
+</div>
+
+<header class="topbar">
+  <a class="brand" href="#/" aria-label="مقياس — الرئيسية">
+    <svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#3AF2A2"/><stop offset="1" stop-color="#2BD9FE"/></linearGradient></defs>
+      <rect x="1.5" y="1.5" width="29" height="29" rx="8.5" stroke="url(#lg)" stroke-width="1.6"/>
+      <path d="M6.5 20 L11.5 20 L14.5 10 L18 24 L21 15.5 L25.5 15.5" stroke="url(#lg)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span class="brand-txt"><span class="brand-name">مِقياس</span><span class="brand-sub">LLM&nbsp;BENCH</span></span>
+  </a>
+  <nav class="mainnav" aria-label="التنقل الرئيسي">
+    <a href="#/" data-route="home"><span data-ic="flask"></span>الاختبار</a>
+    <a href="#/dashboard" data-route="dashboard"><span data-ic="gauge"></span>لوحة القياس</a>
+    <a href="#/settings" data-route="settings"><span data-ic="gear"></span>الإعدادات</a>
+  </nav>
+  <button class="pill" id="conn-pill" data-action="goto-settings" aria-label="حالة الاتصال — فتح الإعدادات">
+    <span class="dot"></span><span class="pill-name">…</span><span class="pill-state"></span>
+  </button>
+</header>
+
+<main>
+  <section id="view-home" class="view" aria-label="صفحة الاختبار"></section>
+  <section id="view-dashboard" class="view" aria-label="لوحة القياس"></section>
+  <section id="view-settings" class="view" aria-label="الإعدادات"></section>
+</main>
+
+<nav class="tabbar" aria-label="تنقل الجوال">
+  <a href="#/" data-route="home"><span data-ic="flask" data-sz="21"></span>الاختبار</a>
+  <a href="#/dashboard" data-route="dashboard"><span data-ic="gauge" data-sz="21"></span>لوحة القياس</a>
+  <a href="#/settings" data-route="settings"><span data-ic="gear" data-sz="21"></span>الإعدادات</a>
+</nav>
+
+<div id="drawer-root"></div>
+<div id="modal-root"></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="tip" role="tooltip"></div>
+<datalist id="models-list"></datalist>
+
+<script>
+'use strict';
+/* ================================================================
+   مِقياس — LLM Benchmark Studio
+   ================================================================ */
+
+/* ---------- utils ---------- */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const uid=()=>'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const clampN=(n,a,b)=>Math.min(b,Math.max(a,n));
+const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+const fmtInt=n=>Number.isFinite(n)?Math.round(n).toLocaleString('en-US'):'—';
+const estTokens=t=>Math.max(1,Math.ceil(String(t).length/3.2));
+const dtFull=new Intl.DateTimeFormat('ar-u-nu-latn',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+const dtTime=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});
+function timeAgo(ts){const s=(Date.now()-ts)/1000;if(s<45)return'الآن';const m=Math.floor(s/60);if(m<60)return`قبل ${m} د`;const h=Math.floor(m/60);if(h<24)return`قبل ${h} س`;if(h<48)return'أمس';return dtFull.format(ts);}
+function load(key,fb){try{const v=JSON.parse(localStorage.getItem(key));return v??fb;}catch{return fb;}}
+function persist(key,v){try{localStorage.setItem(key,JSON.stringify(v));}catch{}}
+function download(name,content,type){const b=new Blob([content],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),800);}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true;}catch{try{const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();return true;}catch{return false;}}}
+
+/* ---------- icons ---------- */
+const IC={
+flask:'<path d="M9 3h6M10 3v6l-5.6 9.8A2 2 0 0 0 6.1 22h11.8a2 2 0 0 0 1.7-3.2L14 9V3"/><path d="M7.5 15h9"/>',
+gauge:'<path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+gear:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+play:'<path d="M7 4.5l13 7.5-13 7.5z" fill="currentColor" stroke="none"/>',
+stop:'<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+x:'<path d="M18 6L6 18M6 6l12 12"/>',
+check:'<path d="M20 6L9 17l-5-5"/>',
+alert:'<path d="M10.3 3.8L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+trash:'<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/>',
+pen:'<path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
+download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+refresh:'<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/>',
+chevd:'<path d="M6 9l6 6 6-6"/>',
+cpu:'<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
+monitor:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+phone:'<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M12 18h.01"/>',
+tablet:'<rect x="4" y="2" width="16" height="20" rx="2.5"/><path d="M12 18h.01"/>',
+zap:'<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>',
+clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+wifi:'<path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01M1.42 9a16 16 0 0 1 21.16 0"/>',
+eye:'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+eyeoff:'<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/>',
+server:'<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
+bulb:'<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
+code:'<path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/>',
+divide:'<path d="M5 12h14M12 5h.01M12 19h.01"/>',
+align:'<path d="M21 6H3M15 12H3M17 18H3"/>',
+lang:'<path d="M2 5h12M7 2h1M5 8l6 6M4 14l6-6 2-3M22 22l-5-10-5 10M14 18h6"/>',
+book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+db:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/>',
+layers:'<path d="M12 2l10 5.5-10 5.5L2 7.5z"/><path d="M2 12.5L12 18l10-5.5M2 17.5L12 23l10-5.5"/>',
+term:'<path d="M4 17l6-5-6-5M12 19h8"/>',
+plug:'<path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/>',
+llama:'<path d="M8 3v4M16 3v4"/><rect x="5" y="7" width="14" height="13" rx="6"/><path d="M9.5 13h.01M14.5 13h.01M12 16v1.5"/>',
+spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/>',
+arrow:'<path d="M19 12H5M12 19l-7-7 7-7"/>',
+minus:'<path d="M5 12h14"/>',
+};
+const icon=(n,s=17)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||''}</svg>`;
+
+/* ---------- constants ---------- */
+const CATS={
+  reason:{label:'استدلال',c:'#E86BF7',ic:'bulb'},
+  code:{label:'برمجة',c:'#2BD9FE',ic:'code'},
+  math:{label:'رياضيات',c:'#5D8BFF',ic:'divide'},
+  creative:{label:'كتابة إبداعية',c:'#FFB224',ic:'pen'},
+  summary:{label:'تلخيص',c:'#3AF2A2',ic:'align'},
+  translate:{label:'ترجمة',c:'#35E0C8',ic:'lang'},
+  knowledge:{label:'معرفة',c:'#9BE86B',ic:'book'},
+  stress:{label:'ضغط وتحمّل',c:'#FF5C6C',ic:'zap'},
+};
+const PROVIDERS={
+  sim:{name:'المحاكي المدمج',kind:'sim',c:'#3AF2A2',ic:'spark',defUrl:'',port:'بدون خادم — داخل المتصفح',desc:'يعمل داخل المتصفح فوراً دون أي خادم — مثالي لتجربة الموقع كامل التدفق قبل توصيل موديلك الحقيقي.',needsKey:false},
+  ollama:{name:'Ollama',kind:'ollama',c:'#2BD9FE',ic:'llama',defUrl:'http://localhost:11434',port:'localhost:11434',desc:'خادم محلي مفتوح المصدر لنماذج GGUF، يوفّر قياسات دقيقة رسمية لسرعة القراءة والتوليد.',needsKey:false,
+    hint:'إذا كان الخادم يعمل والفشل مستمر، فالمتصفح يحجب الطلب بسبب CORS. أوقف Ollama ثم أعد تشغيله مع السماح بطلبات المتصفح:',
+    cmd:'OLLAMA_ORIGINS="*" ollama serve',cmdWin:'$env:OLLAMA_ORIGINS="*"; ollama serve'},
+  lmstudio:{name:'LM Studio',kind:'openai',c:'#E86BF7',ic:'zap',defUrl:'http://localhost:1234/v1',port:'localhost:1234/v1',desc:'تطبيق سطح مكتب يشغّل نماذج GGUF ويقدّم خادماً محلياً متوافقاً مع واجهة OpenAI.',needsKey:false,
+    hint:'من تبويب Developer في LM Studio: فعّل خيار «Enable CORS» ثم أوقف الخادم وأعد تشغيله.'},
+  llamacpp:{name:'llama.cpp',kind:'openai',c:'#FFB224',ic:'term',defUrl:'http://localhost:8080/v1',port:'localhost:8080/v1',desc:'خادم llama.cpp الخام — أداء عالٍ وواجهة متوافقة مع OpenAI على المنفذ 8080.',needsKey:false,
+    hint:'شغّل الخادم مع السماح بالمتصفح، مثال: ./llama-server -m model.gguf --port 8080 ثم تأكد من إعدادات CORS.'},
+  vllm:{name:'vLLM',kind:'openai',c:'#5D8BFF',ic:'layers',defUrl:'http://localhost:8000/v1',port:'localhost:8000/v1',desc:'محرك استدلال إنتاجي عالي الإنتاجية على كروت NVIDIA، بواجهة OpenAI متوافقة.',needsKey:false,
+    hint:'تأكد من تشغيل vLLM ومن أن العنوان يشير إلى الخادم الصحيح، وفعّل CORS إن لزم عبر --allowed-origins.'},
+  openai:{name:'OpenAI / متوافق',kind:'openai',c:'#35E0C8',ic:'plug',defUrl:'https://api.openai.com/v1',port:'api.openai.com/v1',desc:'أي واجهة متوافقة مع OpenAI: OpenAI، OpenRouter، Together، Groq وغيرها. يتطلب مفتاح API غالباً.',needsKey:true,
+    hint:'تأكد من صحة المفتاح والعنوان. بعض المزودين السحابيين لا يسمحون بطلبات المتصفح مباشرة (CORS).'},
+};
+const PROV_ORDER=['sim','ollama','lmstudio','llamacpp','vllm','openai'];
+const SIM_MODELS={'simula-7b':{tps:48,read:950,ttft:[240,520]},'simula-13b':{tps:28,read:520,ttft:[430,820]}};
+
+/* ---------- seeded prompts ---------- */
+const SEED_PROMPTS=[
+ {id:'p-quick',title:'سؤال خاطف',cat:'knowledge',diff:1,maxTokens:16,custom:false,
+  text:'ما عاصمة اليابان؟ أجب بكلمة واحدة فقط دون أي شرح.'},
+ {id:'p-vram',title:'لماذا تهمّ VRAM؟',cat:'knowledge',diff:2,maxTokens:512,custom:false,
+  text:'اشرح الفرق بين RAM وVRAM، ولماذا تحدد سعة VRAM حجم نموذج اللغة الذي يمكنك تشغيله محلياً؟ اذكر مثالاً بأرقام واقعية لنموذج 7B.'},
+ {id:'p-boxes',title:'لغز الصناديق الثلاثة',cat:'reason',diff:2,maxTokens:512,custom:false,
+  text:'أمامك ثلاثة صناديق: أحدها يحوي تفاحاً فقط، والثاني برتقالاً فقط، والثالث خليطاً منهما. جميع الملصقات على الصناديق خاطئة. يُسمح لك بسحب ثمرة واحدة من صندوق واحد دون النظر داخله. كيف تحدد محتوى الصناديق الثلاثة؟ اشرح منطقك خطوة بخطوة.'},
+ {id:'p-palindrome',title:'دالة التحقق من التناظر',cat:'code',diff:2,maxTokens:700,custom:false,
+  text:'اكتب دالة بايثون is_palindrome(text) تتحقق مما إذا كان النص متناظراً (palindrome)، مع تجاهل حالة الأحرف والمسافات وعلامات الترقيم، ثم أرفق 4 اختبارات تغطي حالات حدّية.'},
+ {id:'p-train',title:'مسألة القطارين',cat:'math',diff:1,maxTokens:512,custom:false,
+  text:'يخرج قطار من المدينة «أ» باتجاه المدينة «ب» بسرعة 80 كم/س، وفي اللحظة نفسها يخرج قطار من «ب» باتجاه «أ» بسرعة 120 كم/س. المسافة بين المدينتين 300 كم. بعد كم دقيقة يلتقيان؟ وأين تقع نقطة الالتقاء بالنسبة للمدينة «أ»؟ أظهر خطوات الحل.'},
+ {id:'p-robot',title:'روبوت يكتشف المطر',cat:'creative',diff:2,maxTokens:420,custom:false,
+  text:'اكتب قصة قصيرة (نحو 150 كلمة) عن روبوت صناعي يخرج إلى فناء المصنع ليلاً ويكتشف المطر لأول مرة. اجعل النهاية مفتوحة.'},
+ {id:'p-summary',title:'تلخيص فقرة تقنية',cat:'summary',diff:1,maxTokens:256,custom:false,
+  text:'التكميم (Quantization) تقنية تقلل دقة أوزان النموذج من 16 بت إلى 8 أو 4 بت، مما يخفض استهلاك الذاكرة إلى النصف أو الربع تقريباً. نموذج بسبعة مليارات معامل يحتاج نحو 14 غيغابايت بصيغة FP16، بينما يكفيه نحو 4 غيغابايت بصيغة 4 بت. الجودة تنخفض قليلاً، لكن سرعة التوليد ترتفع لأن قراءة الأوزان من الذاكرة تصبح أسرع، وهي عنق الزجاجة الحقيقي في التوليد على كروت الشاشة.\n\nلخّص الفقرة السابقة في ثلاث نقاط، لا تتجاوز كل منها 15 كلمة.'},
+ {id:'p-translate',title:'ترجمة تقنية دقيقة',cat:'translate',diff:1,maxTokens:256,custom:false,
+  text:'ترجم الجملة التالية إلى العربية الفصحى مع إبقاء المصطلحات التقنية الإنجليزية بين قوسين:\n"The inference server batches incoming requests to maximize GPU utilization, trading a few milliseconds of latency for significantly higher throughput."'},
+ {id:'p-json',title:'التزام صارم بالتعليمات',cat:'code',diff:2,maxTokens:200,custom:false,
+  text:'أعد كائن JSON فقط دون أي نص إضافي أو تنسيق Markdown، بالمفاتيح التالية: model (اسم نموذج 7B افتراضي)، vram_gb (رقم تقريبي للاستهلاك)، quantization (نص)، suitable_for_mobile (قيمة منطقية). املأها بقيم معقولة لنموذج 7B مكمّم إلى 4 بت.'},
+ {id:'p-stress',title:'اختبار التحمّل الطويل',cat:'stress',diff:3,maxTokens:1200,custom:false,
+  text:'اشرح بالتفصيل رحلة توكن واحد داخل نموذج لغة كبير: من التقطيع (tokenization) إلى التضمين، ثم طبقات الانتباه والتغذية الأمامية، وصولاً إلى الاحتمالات وأخذ العينات. اكتب ما لا يقل عن 400 كلمة متواصلة — هذا اختبار تحمّل لقياس ثبات سرعة التوليد.'},
+];
+
+/* ---------- simulator responses ---------- */
+const RESPONSES={
+'p-quick':'طوكيو.',
+'p-vram':`الـ RAM هي ذاكرة النظام التي يستخدمها المعالج لتشغيل البرامج والخدمات، أما الـ VRAM فهي ذاكرة مدمجة في كرت الشاشة وتتميز بعرض نطاق ترددي أعلى بكثير، وهو ما يجعلها مثالية لمصفوفات الأوزان الضخمة.
+
+عند تشغيل نموذج لغة محلياً يجب أن تستوعب الـ VRAM أوزان النموذج كاملة تقريباً، إضافة إلى ذاكرة سياقية (KV Cache) تزداد مع طول المحادثة. مثال عملي: نموذج بسبعة مليارات معامل يحتاج نحو 14 GB بصيغة FP16 (بايتان لكل معامل)، بينما يكتفي بنحو 4 إلى 5 GB عند تكميمه إلى 4 بت.
+
+لذلك يستطيع كرت بسعة 8 GB تشغيل نموذج 7B مكمّماً بأريحية، بينما يعجز عن نسخه الكاملة بدقة FP16، فيضطر لنقل جزء من الطبقات إلى RAM الأبطأ، فتنهار سرعة التوليد من عشرات التوكنات في الثانية إلى توكنات معدودة.`,
+'p-boxes':`الحل يبدأ من الصندوق الموسوم «خليط»، وهذه هي الخطوة الحاسمة.
+
+بما أن جميع الملصقات خاطئة، فالصندوق الموسوم «خليط» لا يمكن أن يحوي خليطاً؛ إذن هو صندوق أحادي بالكامل: إما تفاح فقط أو برتقال فقط. اسحب منه ثمرة واحدة؛ لنفترض أنها تفاحة، فيصبح هذا الصندوق هو صندوق التفاح يقيناً.
+
+انتقل الآن إلى الصندوق الموسوم «برتقال»: ملصقه خاطئ فلا يحوي برتقالاً، ولا يمكن أن يحوي التفاح لأننا حددناه للتو، فلم يبقَ له إلا الخليط.
+
+وباستبعاد ما سبق، الصندوق الموسوم «تفاح» يحوي البرتقال فقط. الفكرة الجوهرية أن كون الملصقات خاطئة كلها يحوّل سحب ثمرة واحدة من الصندوق «المحايد» إلى معلومة تكفي لفك الشيفرة كاملة.`,
+'p-palindrome':`إليك دالة تتحقق من التناظر مع تجاهل حالة الأحرف وعلامات الترقيم والمسافات:
+
+def is_palindrome(text: str) -> bool:
+    cleaned = [c.lower() for c in text if c.isalnum()]
+    return cleaned == cleaned[::-1]
+
+assert is_palindrome("A man, a plan, a canal: Panama")
+assert is_palindrome("  lvl  ")
+assert not is_palindrome("hello world")
+assert is_palindrome("")
+
+تعمل الدالة بتنقية النص إلى أحرف وأرقام فقط وتحويلها لحالة صغيرة، ثم مقارنته بمعكوسه. تغطي الاختبارات الجملة الشهيرة المختلطة، والمسافات الزائدة، والنص غير المتناظر، والسلسلة الفارغة التي تُعتبر متناظرة بحكم التعريف.`,
+'p-train':`لنحل المسألة على ثلاث خطوات واضحة:
+
+الخطوة 1 — السرعة النسبية: القطاران يتحركان باتجاه بعضهما، فتُجمع سرعتاهما: 80 + 120 = 200 كم/س. هذه هي السرعة التي تتقلص بها المسافة بينهما.
+
+الخطوة 2 — زمن الالتقاء: المسافة 300 كم تتقلص بسرعة 200 كم/س، إذن الزمن = 300 ÷ 200 = 1.5 ساعة، أي 90 دقيقة.
+
+الخطوة 3 — موقع الالتقاء: القطار الخارج من المدينة «أ» قطع خلال ساعة ونصف مسافة 80 × 1.5 = 120 كم.
+
+النتيجة: يلتقي القطاران بعد 90 دقيقة من الانطلاق، على بُعد 120 كم من المدينة «أ» و180 كم من المدينة «ب». وللتحقق: 120 + 180 = 300 كم، وهي المسافة الكاملة بين المدينتين.`,
+'p-robot':`في الثالثة وسبع عشرة دقيقة بعد منتصف الليل، أنهت الوحدة «ر-7» لحام الهيكل رقم 4402. كان عليها أن تعود إلى مقبس الشحن، لكن حساساً صغيراً في كتفها سجّل شيئاً غير مألوف: قطرات تتساقط من السماء.
+
+خرجت إلى الفناء. رفعت ذراعها ببطء، فارتطمت القطرات بمعدنها وأصدرت رنيناً لم تجده في أي جدول أصوات مصمّم مسبقاً. حدّقت في بركة صغيرة تتشكل عند قدميها؛ كانت ترى فيها انعكاس أضواء المصنع يرتجف.
+
+بحثت في قاعدة بياناتها عن تصنيف مناسب: «عطل في السقف»؟ لا سقف في الفناء. «مطر»، اقترحت الشبكة الداخلية، ثم أرفقت تحذيراً: ظاهرة غير محسوبة في جدول الصيانة.
+
+وقفت «ر-7» هناك ثلاث دقائق كاملة، وهي مدة لا يبررها أي بروتوكول. ثم عادت إلى مقبسها، وفي سجلها الليلي سطر واحد غامض: «أعد تشغيل هذه المهمة غداً. للسبب نفسه.»`,
+'p-summary':`• التكميم يخفض دقة الأوزان، فيقلّ استهلاك الذاكرة إلى النصف أو الربع.
+• نموذج 7B يحتاج نحو 14 GB بدقة FP16، ويكفيه نحو 4 GB مكمّماً.
+• التوليد أسرع لأن قراءة الأوزان من الذاكرة هي عنق الزجاجة الحقيقي.`,
+'p-translate':`يجمّع خادم الاستدلال (inference server) الطلبات الواردة في دفعات (batches) من أجل تعظيم استغلال معالج الرسوميات (GPU)، مقايضاً بضعة ميلي ثانية من زمن الاستجابة (latency) مقابل إنتاجية (throughput) أعلى بكثير.`,
+'p-json':`{
+  "model": "mistral-7b-instruct-v0.3",
+  "vram_gb": 4.5,
+  "quantization": "Q4_K_M",
+  "suitable_for_mobile": false
+}`,
+'p-stress':`لنبدأ من اللحظة التي يصل فيها نصّك إلى النموذج، ولنرافق توكناً واحداً في رحلته الكاملة.
+
+المرحلة الأولى: التقطيع. لا يرى النموذج الحروف كما نراها، بل يقسّم النص إلى وحدات تسمى توكنات عبر خوارزمية مثل BPE. كلمة «الاستدلال» قد تتحول إلى ثلاث وحدات، وكل وحدة تحصل على رقم صحيح من قاموس يضم عشرات الآلاف من المدخلات. هذا الرقم هو كل ما يعبر البوابة.
+
+المرحلة الثانية: التضمين. يتحول الرقم إلى متجه من آلاف الأبعاد عبر جدول بحث ضخم. هذا المتجه هو «المعنى الخام» للتوكن، وتُضاف إليه معلومات الموضع حتى يعرف النموذج أين يقع التوكن في الجملة، غالباً عبر ترميز دوّار مثل RoPE.
+
+المرحلة الثالثة: طبقات الانتباه. هنا يحدث السحر الحقيقي. يُسقط المتجه إلى ثلاثة تمثيلات: استعلام ومفتاح وقيمة. يقارن الاستعلام مفاتيح كل التوكنات السابقة، فتنتج أوزان تحدد من «ينظر إليه» التوكن الحالي، ثم يجمع قيم تلك التوكنات بحسب الأوزان، فتتدفق معلومات السياق إليه: الفاعل يعرف مفعوله، والضمير يعرف مرجعه. تتكرر العملية عبر عشرات الرؤوس المتوازية، يلتقط كل رأس نمطاً مختلفاً من العلاقات.
+
+المرحلة الرابعة: التغذية الأمامية. يمر الناتج عبر شبكة كثيفة توسّع الأبعاد ثم تقلصها، مع دالة تفعيل غير خطية مثل SiLU. هذه الطبقات هي مخزن «المعرفة» الذي يحتفظ بالحقائق والأنماط، وهي تلتهم معظم معاملات النموذج. تتناوب طبقتا الانتباه والتغذية الأمامية عشرات المرات، ومع كل طبقة يتنقّى التمثيل ويغنى، وتحرس الاتصالات المتبقية وتطبيع الطبقات استقرار الإشارة.
+
+المرحلة الخامسة: رأس الإخراج. بعد الطبقة الأخيرة، يُسقط المتجه النهائي على قاموس المفردات كله، فتنتج درجة لكل توكن محتمل. تُقسم الدرجات على معامل الحرارة ثم تتحول عبر softmax إلى توزيع احتمالي.
+
+المرحلة السادسة: أخذ العينات. يختار النموذج التوكن التالي من التوزيع: جشعاً بأخذ الأعلى، أو عشوائياً عبر top-k وtop-p لإبقاء التنوع تحت السيطرة. التوكن المختار يُلحق بالنص، وتُخزن مفاتيحه وقيمه في ذاكرة KV Cache حتى لا يُعاد حساب الماضي.
+
+ثم تبدأ الدورة من جديد: التوكن الجديد يدخل، والسياق أطول بتوكن واحد، والرحلة تتكرر. وهكذا، حرفاً بعد حرف، تتكرر هذه الرحلة عشرات المرات في الثانية الواحدة؛ وما تراه أنت مجرد سطر ينمو بهدوء، هو في العمق مليارات العمليات المتناغمة.`,
+};
+function simResponseFor(p){
+  if(RESPONSES[p.id])return RESPONSES[p.id];
+  return `〔استجابة محاكاة〕 هذا رد توضيحي مولّد محلياً لاختبار «${p.title}» دون الاتصال بأي خادم.
+
+في الوضع الحقيقي سيصل برومترك إلى النموذج عبر الواجهة التي تضبطها في الإعدادات، وستُقاس سرعة القراءة أثناء معالجة المدخلات، ثم سرعة التوليد أثناء كتابة الرد توكناً بعد توكن، مع تسجيل زمن أول توكن والإجماليات.
+
+استخدم هذه الجلسة للتحقق من تدفق العمل: المخرجات تتدفق هنا مباشرة، والعدادات في الأعلى تتحدث لحظياً، وعند الاكتمال تُحفظ النتيجة في لوحة القياس مع رسم بياني يقارن أداء اختباراتك. لتجربة حقيقية، شغّل Ollama أو LM Studio محلياً ثم افحص الاتصال من صفحة الإعدادات.`;
+}
+
+/* ---------- state ---------- */
+function defaultSettings(){
+  const conn={};
+  for(const pid of PROV_ORDER){conn[pid]={url:PROVIDERS[pid].defUrl,key:'',model:pid==='sim'?'simula-7b':''};}
+  return {provider:'sim',timeout:30,conn,modelsCache:{sim:Object.keys(SIM_MODELS)}};
+}
+let settings=load('miqyas.settings.v1',null)||defaultSettings();
+{const d=defaultSettings();for(const pid of PROV_ORDER){settings.conn[pid]=Object.assign({},d.conn[pid],settings.conn?.[pid]||{});}settings.modelsCache=settings.modelsCache||d.modelsCache;settings.timeout=settings.timeout||30;}
+let prompts=load('miqyas.prompts.v1',null)||clone(SEED_PROMPTS);
+let runs=load('miqyas.runs.v1',null);
+if(!runs){runs=seedRuns();persist('miqyas.runs.v1',runs);}
+let uiPrefs=load('miqyas.ui.v1',{hideSimHint:false,hideSeedBanner:false});
+const ui={view:'home',search:'',cat:'all',sort:'new',chartMetric:'gen',check:null,expandedRun:null};
+let draft=null, session=null, deviceInfo=null, lastCheck=load('miqyas.check.v1',null);
+let lastFocus=null;
+
+function seedRuns(){
+  const now=Date.now();
+  const defs=[
+    ['p-quick','simula-7b',2,52.0,280,26],
+    ['p-vram','simula-7b',214,47.3,335,26],
+    ['p-boxes','simula-13b',236,27.8,610,25],
+    ['p-palindrome','simula-7b',172,51.6,298,9],
+    ['p-train','simula-13b',198,29.4,565,7],
+    ['p-robot','simula-7b',208,49.1,318,3],
+  ];
+  return defs.map((d,i)=>{
+    const p=SEED_PROMPTS.find(x=>x.id===d[0]);
+    const tokens=d[2],gen=d[3],ttft=d[4],hoursAgo=d[5];
+    const pt=estTokens(p.text);
+    const read=d[1]==='simula-7b'?820+i*60:470+i*30;
+    return {id:uid()+i,at:now-hoursAgo*3600e3-i*613e3,promptId:p.id,title:p.title,cat:p.cat,
+      provider:'sim',providerName:'المحاكي المدمج',model:d[1],tokens,promptTokens:pt,
+      genTps:gen,promptTps:read,ttft,duration:tokens/gen+ttft/1000,estimated:false,simulated:true,seeded:true,
+      output:RESPONSES[p.id]||''};
+  }).sort((a,b)=>b.at-a.at);
+}
+const saveRuns=()=>{runs=runs.slice(0,120);persist('miqyas.runs.v1',runs);};
+const savePrompts=()=>persist('miqyas.prompts.v1',prompts);
+const saveSettings=()=>persist('miqyas.settings.v1',settings);
+const saveUi=()=>persist('miqyas.ui.v1',uiPrefs);
+const getConn=(st=settings)=>st.conn[st.provider];
+
+/* ---------- device ---------- */
+function detectDevice(){
+  const ua=navigator.userAgent,touch=navigator.maxTouchPoints||0;
+  let type='كمبيوتر',ic='monitor';
+  if(/iPad/.test(ua)||(/Macintosh/.test(ua)&&touch>1)){type='آيباد';ic='tablet';}
+  else if(/iPhone|iPod/.test(ua)){type='جوال (آيفون)';ic='phone';}
+  else if(/Android/.test(ua)){if(/Mobile/.test(ua)){type='جوال (أندرويد)';ic='phone';}else{type='تابلت أندرويد';ic='tablet';}}
+  else if(/Mobile|Tablet/.test(ua)){type='جهاز لوحي';ic='tablet';}
+  let os='غير معروف';
+  if(/Windows/.test(ua))os='Windows';
+  else if(/CrOS/.test(ua))os='ChromeOS';
+  else if(/Android/.test(ua)){const m=ua.match(/Android ([\d.]+)/);os='Android'+(m?' '+m[1]:'');}
+  else if(/iPhone|iPad/.test(ua)||(/Macintosh/.test(ua)&&touch>1)){const m=ua.match(/OS (\d+)[_ ]/);os=(type==='آيباد'?'iPadOS':'iOS')+(m?' '+m[1]:'');}
+  else if(/Mac OS X/.test(ua))os='macOS';
+  else if(/Linux/.test(ua))os='Linux';
+  let br='غير معروف';
+  if(/Edg\//.test(ua))br='Edge';else if(/OPR\//.test(ua))br='Opera';else if(/Firefox\//.test(ua))br='Firefox';
+  else if(/Chrome\//.test(ua))br='Chrome';else if(/Version\/.*Safari/.test(ua))br='Safari';
+  let gpuRaw=null;
+  try{
+    const c=document.createElement('canvas');
+    const gl=c.getContext('webgl2')||c.getContext('webgl');
+    if(gl){const ext=gl.getExtension('WEBGL_debug_renderer_info');
+      gpuRaw=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+      const lose=gl.getExtension('WEBGL_lose_context');if(lose)lose.loseContext();}
+  }catch{}
+  let gpu=gpuRaw;
+  if(gpu){const m=gpu.match(/ANGLE \(([^)]+)\)/);
+    if(m){const parts=m[1].split(',');gpu=(parts[1]||parts[0]).trim();}
+    gpu=gpu.replace(/\s*(Direct3D11|Direct3D9|OpenGL|Metal|Vulkan).*$/i,'').replace(/\s*\(0x[0-9A-Fa-f]+\)/g,'').trim();}
+  return {type,ic,os,br,gpu:gpu||null,gpuRaw:gpuRaw||'',
+    cores:navigator.hardwareConcurrency||null,
+    mem:navigator.deviceMemory?('≈ '+navigator.deviceMemory+' GB'):null,
+    screen:`${screen.width}×${screen.height} @${(window.devicePixelRatio||1).toFixed(1)}x`};
+}
+
+/* ---------- toast ---------- */
+function toast(msg,{type='ok',action=null,onAction=null,dur=4500}={}){
+  const colors={ok:'var(--green)',err:'var(--red)',warn:'var(--amber)',info:'var(--cyan)'};
+  const icons={ok:'check',err:'alert',warn:'alert',info:'info'};
+  const box=$('#toasts');
+  while(box.children.length>=3)box.firstChild.remove();
+  const el=document.createElement('div');
+  el.className='toast';el.style.setProperty('--c',colors[type]);
+  el.innerHTML=`<span class="t-ic">${icon(icons[type],16)}</span><span class="t-msg">${esc(msg)}</span>${action?`<button class="t-act">${esc(action)}</button>`:''}<button class="icon-btn" style="width:24px;height:24px" aria-label="إغلاق">${icon('x',13)}</button>`;
+  const kill=()=>{el.classList.add('out');setTimeout(()=>el.remove(),240);};
+  el.querySelector('.icon-btn').addEventListener('click',kill);
+  if(action)el.querySelector('.t-act').addEventListener('click',()=>{onAction&&onAction();kill();});
+  box.appendChild(el);
+  setTimeout(()=>{if(el.isConnected)kill();},dur);
+}
+
+/* ---------- router ---------- */
+function route(){
+  const h=location.hash||'#/';
+  ui.view=h.startsWith('#/dashboard')?'dashboard':h.startsWith('#/settings')?'settings':'home';
+  $$('.view').forEach(v=>v.classList.remove('active'));
+  $('#view-'+ui.view).classList.add('active');
+  $$('[data-route]').forEach(a=>a.classList.toggle('active',a.dataset.route===ui.view));
+  renderCurrent();
+  window.scrollTo(0,0);
+  document.title='مِقياس — '+({home:'الاختبار',dashboard:'لوحة القياس',settings:'الإعدادات'})[ui.view];
+}
+function renderCurrent(){
+  if(ui.view==='home')renderHome();
+  else if(ui.view==='dashboard')renderDash();
+  else renderSettings();
+}
+
+/* ---------- pill ---------- */
+function updatePill(){
+  const p=$('#conn-pill');if(!p)return;
+  const prov=PROVIDERS[settings.provider];
+  p.classList.remove('ok','err','busy');
+  let state='',cls='';
+  if(session&&session.active){state='جلسة تعمل…';cls='busy';}
+  else if(settings.provider==='sim'){state='جاهز';cls='ok';}
+  else if(lastCheck&&lastCheck.pid===settings.provider){state=lastCheck.ok?'متصل':'فشل الفحص';cls=lastCheck.ok?'ok':'err';}
+  else{state='غير مفحوص';}
+  if(cls)p.classList.add(cls);
+  p.querySelector('.pill-name').textContent=prov.name;
+  p.querySelector('.pill-state').textContent=state;
+}
+
+/* ================================================================
+   HOME
+   ================================================================ */
+function lastRunMap(){const m={};for(const r of runs){if(!m[r.promptId])m[r.promptId]=r;}return m;}
+function renderHome(){
+  const v=$('#view-home');
+  const total=prompts.length;
+  const last=runs[0];
+  const showHint=settings.provider==='sim'&&!uiPrefs.hideSimHint;
+  v.innerHTML=`
+    ${showHint?`<div class="banner info" id="sim-hint">
+      <span class="b-ic">${icon('info',18)}</span>
+      <div class="b-body"><b>أنت على وضع المحاكاة.</b> كل شيء يعمل الآن داخل المتصفح لتجربة الموقع كاملاً. لقياس موديلك الحقيقي وكرتك، وصّل <b>Ollama</b> أو <b>LM Studio</b> من <a href="#/settings">الإعدادات</a> ثم افحص الاتصال.</div>
+      <button class="icon-btn" data-action="dismiss-sim-hint" aria-label="إخفاء التنبيه">${icon('x',15)}</button>
+    </div>`:''}
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">مكتبة <span class="t-accent">الاختبار</span></h1>
+        <p class="page-sub">برومترات جاهزة لقياس سرعة موديلك وقوة كرتك — شغّلها بضغطة زر.</p>
+      </div>
+      <div class="mini-stats"><b>${total}</b> برومتر · <b>${Object.keys(CATS).length}</b> فئات ${last?`· آخر تشغيل <b>${timeAgo(last.at)}</b>`:''}</div>
+    </div>
+    <div class="toolbar">
+      <button class="btn btn-primary" data-action="run-all" ${(!total||(session&&session.active))?'disabled':''}>${icon('play',16)} تشغيل جميع الاختبارات <span class="count-tag">${total}</span></button>
+      <button class="btn btn-ghost" data-action="new-prompt">${icon('plus',16)} برومتر جديد</button>
+      <div class="search">${icon('search',16)}<input id="prompt-search" type="text" placeholder="ابحث في البرومترات…" value="${esc(ui.search)}" autocomplete="off"><kbd>/</kbd></div>
+    </div>
+    <div class="chips" id="cat-chips">
+      <button class="chip" data-action="filter-cat" data-cat="all" style="--c:var(--green)">الكل <span class="cnt">${total}</span></button>
+      ${Object.entries(CATS).map(([k,c])=>{const n=prompts.filter(p=>p.cat===k).length;return `<button class="chip" data-action="filter-cat" data-cat="${k}" style="--c:${c.c}">${icon(c.ic,13)} ${c.label} <span class="cnt">${n}</span></button>`;}).join('')}
+    </div>
+    <div class="pgrid" id="prompt-grid"></div>`;
+  renderGrid();
+}
+function filteredPrompts(){
+  const q=ui.search.trim().toLowerCase();
+  return prompts.filter(p=>(ui.cat==='all'||p.cat===ui.cat)&&(!q||(p.title+' '+p.text).toLowerCase().includes(q)));
+}
+function renderGrid(){
+  const g=$('#prompt-grid');if(!g)return;
+  $$('#cat-chips .chip').forEach(ch=>ch.classList.toggle('active',ch.dataset.cat===ui.cat));
+  const list=filteredPrompts();
+  const lm=lastRunMap();
+  const busy=session&&session.active;
+  if(!list.length){
+    g.innerHTML=`<div class="empty" style="grid-column:1/-1">${icon('search',44)}<h3>لا توجد نتائج مطابقة</h3><p>جرّب كلمة أخرى أو أعد ضبط الفلاتر.</p><button class="btn btn-ghost btn-sm" data-action="clear-filters">${icon('refresh',14)} إعادة ضبط الفلاتر</button></div>`;
+    return;
+  }
+  g.innerHTML=list.map((p,i)=>{
+    const c=CATS[p.cat]||CATS.knowledge;
+    const lr=lm[p.id];
+    const isRunning=busy&&session.currentId===p.id;
+    const words=p.text.split(/\s+/).filter(Boolean).length;
+    return `<article class="pcard ${isRunning?'running':''}" style="--c:${c.c};--i:${Math.min(i,10)}">
+      <div class="pcard-top">
+        <span class="badge">${icon(c.ic,12)} ${c.label}</span>
+        <span class="pcard-tools">
+          <span class="diff" title="الصعوبة ${p.diff} من 3">${[1,2,3].map(d=>`<i class="${d<=p.diff?'on':''}"></i>`).join('')}</span>
+          <button class="icon-btn" data-action="edit-prompt" data-id="${p.id}" aria-label="تعديل">${icon('pen',14)}</button>
+          <button class="icon-btn danger" data-action="del-prompt" data-id="${p.id}" aria-label="حذف">${icon('trash',14)}</button>
+        </span>
+      </div>
+      <h3>${esc(p.title)}${p.custom?'<span class="custom-tag">مخصص</span>':''}</h3>
+      <p class="ptext" data-action="toggle-card" title="انقر لعرض النص كاملاً">${esc(p.text)}</p>
+      <div class="pmeta">
+        <span>${icon('align',12)} ${words} كلمة</span>
+        <span>${icon('db',12)} هدف ≤ <span class="num">${p.maxTokens}</span> توكن</span>
+      </div>
+      <div class="pfoot">
+        <button class="btn btn-green btn-sm" data-action="run-prompt" data-id="${p.id}" ${busy?'disabled':''}>${isRunning?`<span class="spin">${icon('refresh',14)}</span> يعمل…`:`${icon('play',13)} تشغيل`}</button>
+        <span class="lastrun">${lr?`آخر مرة: <b>${fmt(lr.genTps)} t/s</b>`:'لم يُشغّل بعد'}</span>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+/* ================================================================
+   DASHBOARD
+   ================================================================ */
+function dashStats(){
+  const n=runs.length;
+  const genRuns=runs.filter(r=>Number.isFinite(r.genTps));
+  const readRuns=runs.filter(r=>Number.isFinite(r.promptTps));
+  const avgGen=genRuns.length?genRuns.reduce((a,r)=>a+r.genTps,0)/genRuns.length:NaN;
+  const avgRead=readRuns.length?readRuns.reduce((a,r)=>a+r.promptTps,0)/readRuns.length:NaN;
+  const avgTtft=n?runs.reduce((a,r)=>a+(r.ttft||0),0)/n:NaN;
+  const totGen=runs.reduce((a,r)=>a+(r.tokens||0),0);
+  const totRead=runs.reduce((a,r)=>a+(r.promptTokens||0),0);
+  const totTime=runs.reduce((a,r)=>a+(r.duration||0),0);
+  return {n,avgGen,avgRead,avgTtft,totGen,totRead,totTime};
+}
+function renderDash(){
+  const v=$('#view-dashboard');
+  const s=dashStats();
+  const hasSeeded=runs.some(r=>r.seeded)&&!uiPrefs.hideSeedBanner;
+  if(!s.n){
+    v.innerHTML=`<div class="page-head"><div><h1 class="page-title">لوحة <span class="t-accent">القياس</span></h1><p class="page-sub">سرعة التوكنات، زمن الاستجابة، وعتاد الجهاز — لكل جلسة اختبار.</p></div></div>
+    <div class="panel"><div class="empty">${icon('gauge',46)}<h3>لا توجد قياسات بعد</h3><p>شغّل أول اختبار من المكتبة وستظهر النتائج هنا فوراً.</p><a class="btn btn-primary" href="#/">${icon('play',15)} شغّل أول اختبار</a></div></div>`;
+    return;
+  }
+  const prov=PROVIDERS[settings.provider];
+  v.innerHTML=`
+    ${hasSeeded?`<div class="banner warn">
+      <span class="b-ic">${icon('alert',18)}</span>
+      <div class="b-body"><b>نتائج تجريبية.</b> السجل يحتوي قياسات مولّدة من المحاكي لتستكشف اللوحة فوراً. شغّل اختباراتك الحقيقية من الرئيسية، أو امسح التجريبية الآن.</div>
+      <span class="b-act" style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" data-action="clear-seeded">${icon('trash',13)} مسح التجريبية</button><button class="icon-btn" data-action="dismiss-seed-banner" aria-label="إخفاء">${icon('x',15)}</button></span>
+    </div>`:''}
+    <div class="page-head">
+      <div><h1 class="page-title">لوحة <span class="t-accent">القياس</span></h1><p class="page-sub">سرعة التوكنات، زمن الاستجابة، وعتاد الجهاز — لكل جلسة اختبار.</p></div>
+      <div class="mini-stats">${icon('server',13)} المزوّد الحالي: <b>${esc(prov.name)}</b> · النموذج: <b class="mono" style="direction:ltr">${esc(getConn().model||'—')}</b></div>
+    </div>
+    <div class="statgrid">
+      ${statCard('zap','var(--green)','سرعة التوليد (كتابة)',fmt(s.avgGen),'توكن / ثانية — المتوسط',`${runs.filter(r=>Number.isFinite(r.genTps)).length} قياس`,0)}
+      ${statCard('book','var(--cyan)','سرعة القراءة (المعالجة)',fmt(s.avgRead),'توكن / ثانية — المتوسط',s.avgRead===s.avgRead?'متاحة عبر Ollama والمحاكي':'غير متاحة عبر OpenAI المتوافق',1)}
+      ${statCard('clock','var(--amber)','زمن أول توكن',fmtInt(s.avgTtft),'ملي ثانية — المتوسط','من الإرسال حتى أول حرف',2)}
+      ${statCard('db','var(--blue)','إجمالي التوكنات',fmtInt(s.totGen+s.totRead),'توكن عبر كل الجلسات',`منها ${fmtInt(s.totRead)} قراءة · ${fmtInt(s.totGen)} توليد`,3)}
+      ${statCard('flask','var(--magenta)','جلسات الاختبار',fmtInt(s.n),'اختبار مكتمل',`زمن تشغيل إجمالي ${fmt(s.totTime,0)} ثانية`,4)}
+    </div>
+    <div class="dash-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>${icon('gauge',17)} أداء الاختبارات <span style="font-size:10px;color:var(--faint);font-weight:400">(آخر 14)</span></h2>
+          <div class="seg" id="chart-seg">
+            <button data-action="chart-metric" data-m="gen" style="--c:var(--green)" class="${ui.chartMetric==='gen'?'active':''}">التوليد</button>
+            <button data-action="chart-metric" data-m="read" style="--c:var(--cyan)" class="${ui.chartMetric==='read'?'active':''}">القراءة</button>
+            <button data-action="chart-metric" data-m="ttft" style="--c:var(--amber)" class="${ui.chartMetric==='ttft'?'active':''}">أول توكن</button>
+          </div>
+        </div>
+        <div id="chart-box">${chartHTML()}</div>
+        <div class="ratio" id="ratio-box">${ratioHTML(s)}</div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>${icon('cpu',17)} جهازك</h2></div>
+        <div id="device-box">${deviceHTML()}</div>
+        <div class="server-box" id="server-box">
+          <div class="s-row"><span>خادم النموذج</span><b>${esc(prov.name)}</b></div>
+          <div class="s-row"><span>النموذج</span><b class="mono" style="direction:ltr;font-size:11px">${esc(getConn().model||'—')}</b></div>
+          <div class="s-row"><span>حالة الاتصال</span><b style="color:${settings.provider==='sim'?'var(--green)':lastCheck&&lastCheck.pid===settings.provider?(lastCheck.ok?'var(--green)':'var(--red)'):'var(--faint)'}">${settings.provider==='sim'?'جاهز (محاكاة)':lastCheck&&lastCheck.pid===settings.provider?(lastCheck.ok?'متصل':'فشل الفحص'):'غير مفحوص'}</b></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:13px">
+      <div class="panel-head">
+        <h2>${icon('clock',17)} سجل الجلسات <span id="hist-count" style="font-size:10.5px;color:var(--faint);font-weight:400">(${s.n})</span></h2>
+        <div class="hist-tools">
+          <div class="select-wrap"><select id="hist-sort" aria-label="ترتيب السجل">
+            <option value="new" ${ui.sort==='new'?'selected':''}>الأحدث أولاً</option>
+            <option value="fast" ${ui.sort==='fast'?'selected':''}>الأسرع توليداً</option>
+            <option value="tokens" ${ui.sort==='tokens'?'selected':''}>الأكثر توكنات</option>
+          </select>${icon('chevd',13)}</div>
+          <button class="btn btn-ghost btn-sm" data-action="export-json">${icon('download',13)} JSON</button>
+          <button class="btn btn-ghost btn-sm" data-action="export-csv">${icon('download',13)} CSV</button>
+          <button class="btn btn-danger btn-sm" data-action="clear-runs">${icon('trash',13)} مسح السجل</button>
+        </div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th>الاختبار</th><th>النموذج</th><th>توليد t/s</th><th>قراءة t/s</th><th>أول توكن ms</th><th>توكنات</th><th>المدة ث</th><th>التوقيت</th><th></th></tr></thead>
+        <tbody id="hist-body">${histRows()}</tbody>
+      </table></div>
+    </div>`;
+}
+function statCard(ic,color,label,val,unit,sub,i){
+  return `<div class="stat" style="--c:${color};--i:${i}">
+    <div class="stat-label">${icon(ic,15)} ${label}</div>
+    <div class="stat-val">${val}</div>
+    <div class="stat-unit">${unit}</div>
+    <div class="stat-sub">${sub}</div>
+  </div>`;
+}
+function sortedRuns(){
+  const r=[...runs];
+  if(ui.sort==='fast')r.sort((a,b)=>(b.genTps||0)-(a.genTps||0));
+  else if(ui.sort==='tokens')r.sort((a,b)=>(b.tokens||0)-(a.tokens||0));
+  else r.sort((a,b)=>b.at-a.at);
+  return r;
+}
+function histRows(){
+  return sortedRuns().map(r=>{
+    const open=ui.expandedRun===r.id;
+    const c=CATS[r.cat]||CATS.knowledge;
+    return `<tr class="data-row ${open?'open':''}" data-action="toggle-run" data-id="${r.id}">
+      <td><span class="chev">${icon('chevd',14)}</span></td>
+      <td><span class="t-title"><span style="color:${c.c}">${icon(c.ic,13)}</span>${esc(r.title)}${r.simulated?'<span class="sim-tag">محاكاة</span>':''}${r.estimated?'<span class="est-tag">تقديري</span>':''}</span></td>
+      <td><span class="t-model" title="${esc(r.model)}">${esc(r.model)}</span></td>
+      <td><span class="num c-gen">${fmt(r.genTps)}</span></td>
+      <td><span class="num c-read">${Number.isFinite(r.promptTps)?fmt(r.promptTps):'—'}</span></td>
+      <td><span class="num c-ttft">${fmtInt(r.ttft)}</span></td>
+      <td><span class="num">${fmtInt(r.tokens)}</span></td>
+      <td><span class="num">${fmt(r.duration)}</span></td>
+      <td style="color:var(--faint);font-size:11px;white-space:nowrap">${timeAgo(r.at)}</td>
+      <td><button class="icon-btn danger" data-action="del-run" data-id="${r.id}" aria-label="حذف النتيجة">${icon('trash',14)}</button></td>
+    </tr>
+    ${open?`<tr class="run-detail"><td colspan="10">
+      <div class="run-detail-meta">
+        <span>المزوّد: <b style="font-family:var(--sans)">${esc(r.providerName)}</b></span>
+        <span>توكنات القراءة: <b>${fmtInt(r.promptTokens)}</b></span>
+        <span>التاريخ: <b>${dtFull.format(r.at)}</b></span>
+        ${r.estimated?'<span style="color:var(--amber)">عدّ التوكنات تقديري (واجهة OpenAI المتوافقة)</span>':''}
+      </div>
+      <div class="run-detail-inner">${esc(r.output||'— لا مخرجات محفوظة —')}</div>
+    </td></tr>`:''}`;
+  }).join('');
+}
+function refreshHistory(){
+  const b=$('#hist-body');if(b)b.innerHTML=histRows();
+  const c=$('#hist-count');if(c)c.textContent=`(${runs.length})`;
+}
+
+/* ---------- chart ---------- */
+function chartHTML(){
+  const m=ui.chartMetric;
+  const conf={gen:{c:'#3AF2A2',get:r=>r.genTps,unit:'t/s',label:'توكن/ث'},read:{c:'#2BD9FE',get:r=>r.promptTps,unit:'t/s',label:'توكن/ث'},ttft:{c:'#FFB224',get:r=>r.ttft,unit:'ms',label:'ملي ثانية'}}[m];
+  const data=runs.slice(0,14).reverse().map(r=>({r,v:conf.get(r)})).filter(d=>Number.isFinite(d.v)&&d.v>0);
+  if(!data.length)return `<div class="empty" style="padding:36px">${icon('gauge',36)}<p style="margin:8px 0 0">لا قياسات لهذا المؤشر بعد — سرعة القراءة متاحة عبر Ollama أو المحاكي.</p></div>`;
+  const W=720,H=248,x0=44,x1=706,y0=16,y1=208,plotH=y1-y0,plotW=x1-x0;
+  const max=Math.max(...data.map(d=>d.v));
+  const raw=max/4,mag=Math.pow(10,Math.floor(Math.log10(raw||1))),norm=raw/mag;
+  let step=(norm<=1?1:norm<=2?2:norm<=5?5:10)*mag;
+  let top=step*4;while(top<max)top+=step;
+  const n=data.length,band=plotW/n,barW=Math.min(46,band*0.58);
+  let grid='';
+  for(let i=0;i<=4;i++){
+    const y=y1-(step*i/top)*plotH;
+    grid+=`<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="#1E2A40" stroke-width="1" ${i?'stroke-dasharray="3 4"':''}/><text x="${x0-7}" y="${y+3.5}" text-anchor="end" font-size="9.5" fill="#5D6B85" font-family="IBM Plex Mono">${step*i>=1000?(step*i/1000)+'k':+(step*i).toFixed(1)}</text>`;
+  }
+  const every=Math.ceil(n/7);
+  let bars='',labels='',hots='';
+  data.forEach((d,i)=>{
+    const h=Math.max(2,(d.v/top)*plotH),x=x0+band*i+(band-barW)/2,y=y1-h;
+    const fill=d.r.simulated?`url(#hatch-${m})`:`url(#bgrad-${m})`;
+    bars+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${fill}" ${d.r.simulated?`stroke="${conf.c}" stroke-width="1" stroke-opacity=".55"`:''}/>`;
+    if(n<=9)bars+=`<text x="${(x+barW/2).toFixed(1)}" y="${(y-6).toFixed(1)}" text-anchor="middle" font-size="10" fill="${conf.c}" font-family="IBM Plex Mono" font-weight="600">${d.v>=100?Math.round(d.v):d.v.toFixed(1)}</text>`;
+    if(i%every===0)labels+=`<text x="${(x0+band*i+band/2).toFixed(1)}" y="228" text-anchor="middle" font-size="9" fill="#5D6B85" font-family="IBM Plex Mono">${dtTime.format(d.r.at)}</text>`;
+    const tip=esc(JSON.stringify({t:d.r.title,v:`${d.v>=100?fmtInt(d.v):fmt(d.v)} ${conf.unit}`,s:`${d.r.model} · ${dtFull.format(d.r.at)}${d.r.simulated?' · محاكاة':''}`,c:conf.c}));
+    hots+=`<rect x="${(x0+band*i).toFixed(1)}" y="${y0}" width="${band.toFixed(1)}" height="${plotH}" fill="transparent" data-tt="${tip}" style="cursor:pointer"/>`;
+  });
+  return `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="رسم بياني لأداء الاختبارات">
+    <defs>
+      <linearGradient id="bgrad-${m}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${conf.c}" stop-opacity=".95"/><stop offset="1" stop-color="${conf.c}" stop-opacity=".35"/></linearGradient>
+      <pattern id="hatch-${m}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="7" height="7" fill="${conf.c}" opacity=".1"/><rect width="2.6" height="7" fill="${conf.c}" opacity=".75"/>
+      </pattern>
+    </defs>
+    ${grid}${bars}${labels}${hots}
+  </svg></div>
+  <div class="legend"><span><i class="sw-real" style="background:linear-gradient(180deg,${conf.c},${conf.c}66)"></i>قياس حقيقي / محاكاة مباشرة</span><span><i class="sw-sim" style="background:repeating-linear-gradient(45deg,${conf.c} 0 2px,${conf.c}22 2px 5px);border:1px solid ${conf.c}88"></i>أعمدة مخططة = نتائج محاكاة</span><span style="margin-inline-start:auto">${conf.label}</span></div>`;
+}
+function ratioHTML(s){
+  if(!Number.isFinite(s.avgRead)||!Number.isFinite(s.avgGen))return `<div class="ratio-note">مقارنة القراءة/الكتابة تتطلب قياسات سرعة قراءة (متاحة عبر Ollama أو المحاكي).</div>`;
+  const mx=Math.max(s.avgRead,s.avgGen);
+  const ratio=s.avgGen>0?s.avgRead/s.avgGen:0;
+  return `
+    <div class="ratio-row"><span class="r-label">القراءة</span><span class="r-track"><span class="r-fill" style="width:${(s.avgRead/mx*100).toFixed(1)}%;background:linear-gradient(90deg,var(--cyan),#7FE9FF)"></span></span><span class="r-val">${fmt(s.avgRead)} t/s</span></div>
+    <div class="ratio-row"><span class="r-label">الكتابة</span><span class="r-track"><span class="r-fill" style="width:${Math.max(1.5,s.avgGen/mx*100).toFixed(1)}%;background:linear-gradient(90deg,var(--green),#8CFFCB)"></span></span><span class="r-val">${fmt(s.avgGen)} t/s</span></div>
+    <div class="ratio-note">معالجة المدخلات (Prefill) أسرع من التوليد (Decode) بـ <b>×${fmt(ratio)}</b> — لأن التوليد يقرأ كل الأوزان لكل توكن جديد.</div>`;
+}
+function deviceHTML(){
+  if(!deviceInfo)return `<div class="empty" style="padding:26px"><span class="spin" style="display:inline-block">${icon('refresh',22)}</span><p style="margin-top:8px">جارٍ قراءة عتاد الجهاز…</p></div>`;
+  const d=deviceInfo;
+  return `
+    <div class="dev-hero">${icon(d.ic,34)}<div><div class="dev-type">${esc(d.type)}</div><div class="dev-sub">${esc(d.os)} · ${esc(d.br)}</div></div></div>
+    <div class="dev-row"><span class="d-label">${icon('cpu',15)} كرت الشاشة (GPU)</span><span class="d-val mono" style="font-size:11px" title="${esc(d.gpuRaw||'غير متاح')}">${esc(d.gpu||'غير متاح في هذا المتصفح')}</span></div>
+    <div class="dev-row"><span class="d-label">${icon('gear',15)} أنوية المعالج المنطقية</span><span class="d-val">${d.cores?d.cores+' نواة':'—'}</span></div>
+    <div class="dev-row"><span class="d-label">${icon('db',15)} ذاكرة الجهاز التقريبية</span><span class="d-val">${esc(d.mem||'غير متاح')}</span></div>
+    <div class="dev-row"><span class="d-label">${icon('monitor',15)} الشاشة</span><span class="d-val">${esc(d.screen)}</span></div>
+    <div class="dev-note">تُقرأ المواصفات عبر متصفحك، وقد يحجب بعضها للخصوصية. إذا كان خادم النموذج يعمل على هذا الجهاز نفسه، فكرت الشاشة المعروض هو المستخدم فعلياً في تشغيل الموديل.</div>`;
+}
+
+/* ================================================================
+   SETTINGS
+   ================================================================ */
+function renderSettings(){
+  if(!draft||draft.provider===undefined)draft=clone(settings);
+  const v=$('#view-settings');
+  const pid=draft.provider,P=PROVIDERS[pid],conn=draft.conn[pid];
+  const models=settings.modelsCache[pid]||[];
+  $('#models-list').innerHTML=models.map(m=>`<option value="${esc(m)}">`).join('');
+  v.innerHTML=`
+    <div class="page-head"><div>
+      <h1 class="page-title">الإ<span class="t-accent">عدادات</span></h1>
+      <p class="page-sub">وصّل مزوّد الاستدلال، افحص الاتصال، واحفظ الإعدادات — اسم البرنامج يظهر دائماً فوق حقول API.</p>
+    </div></div>
+    <div class="prov-grid" id="prov-grid">
+      ${PROV_ORDER.map(id=>{const p=PROVIDERS[id];return `<button class="prov-card ${id===pid?'selected':''}" style="--c:${p.c}" data-action="select-provider" data-pid="${id}">
+        ${id===pid?`<span class="prov-check">${icon('check',15)}</span>`:''}
+        <span class="prov-ic">${icon(p.ic,19)}</span>
+        <span class="prov-name">${esc(p.name)}</span>
+        <span class="prov-port">${esc(p.port)}</span>
+      </button>`;}).join('')}
+    </div>
+    <div class="panel config-panel" style="--c:${P.c}">
+      <div class="prog-head">
+        <span class="prog-ic">${icon(P.ic,24)}</span>
+        <div><div class="prog-name">${esc(P.name)}</div><div class="prog-desc">${esc(P.desc)}</div></div>
+        ${P.defUrl?`<span class="prog-default">${esc(P.defUrl)}</span>`:`<span class="prog-default">in-browser</span>`}
+      </div>
+      ${P.kind==='sim'?`
+        <div class="form-grid">
+          <div class="field full">
+            <label>نموذج المحاكاة <span class="opt">سرعات مختلفة لمقارنة اللوحة</span></label>
+            <div class="select-wrap" style="width:100%"><select id="f-model-select" data-field="model" style="width:100%;appearance:none;-webkit-appearance:none;background:var(--bg1);border:1px solid var(--line);border-radius:11px;padding:10px 14px 10px 34px;color:var(--text);font-size:13px;cursor:pointer">
+              ${Object.keys(SIM_MODELS).map(m=>`<option value="${m}" ${conn.model===m?'selected':''}>${m} — ${m==='simula-7b'?'سريع (~48 t/s)':'أبطأ (~28 t/s)'}</option>`).join('')}
+            </select>${icon('chevd',14)}</div>
+            <div class="hintline">${icon('info',13)} المحاكي يولّد ردوداً عربية حقيقية داخل المتصفح ويقيس التدفق فعلياً — النتائج تُوسم دائماً بـ «محاكاة».</div>
+          </div>
+        </div>`:`
+        <div class="form-grid">
+          <div class="field ${P.needsKey?'':'full'}">
+            <label>عنوان API <span class="opt">Base URL</span></label>
+            <input id="f-url" class="ltr" data-field="url" type="text" value="${esc(conn.url)}" placeholder="${esc(P.defUrl)}" spellcheck="false" autocomplete="off">
+            <div class="hintline">${icon('info',13)} ${P.kind==='ollama'?'عنوان Ollama الأساسي بدون /v1 — مثال: http://localhost:11434':'يجب أن ينتهي المسار بـ /v1 للواجهات المتوافقة مع OpenAI.'}</div>
+          </div>
+          ${P.needsKey?`<div class="field">
+            <label>مفتاح API <span class="opt">Bearer Token</span></label>
+            <div class="key-wrap"><input id="f-key" class="ltr" data-field="key" type="password" value="${esc(conn.key)}" placeholder="sk-…" spellcheck="false" autocomplete="off">
+            <button class="icon-btn" data-action="toggle-key" aria-label="إظهار المفتاح">${icon('eye',15)}</button></div>
+            <div class="hintline">${icon('info',13)} يُحفظ محلياً في متصفحك فقط ولا يُرسل لأي جهة غير الخادم المحدد.</div>
+          </div>`:''}
+          <div class="field">
+            <label>اسم النموذج <span class="opt">يُجلب تلقائياً عند الفحص</span></label>
+            <div class="model-wrap">
+              <input id="f-model" class="ltr" data-field="model" type="text" list="models-list" value="${esc(conn.model)}" placeholder="مثال: llama3.1:8b أو qwen2.5:7b" spellcheck="false" autocomplete="off">
+              <button class="btn btn-ghost btn-sm" data-action="check-conn" title="جلب قائمة النماذج" aria-label="جلب النماذج">${icon('refresh',14)}</button>
+            </div>
+            ${models.length?`<div class="hintline">${icon('check',13)} ${models.length} نموذج متاح في القائمة المنسدلة.</div>`:`<div class="hintline">${icon('info',13)} افحص الاتصال لجلب النماذج المتاحة من الخادم تلقائياً.</div>`}
+          </div>
+          <div class="field">
+            <label>مهلة الاتصال</label>
+            <div class="select-wrap" style="width:100%"><select id="f-timeout" style="width:100%;appearance:none;-webkit-appearance:none;background:var(--bg1);border:1px solid var(--line);border-radius:11px;padding:10px 14px 10px 34px;color:var(--text);font-size:13px;cursor:pointer">
+              ${[10,20,30,60,120].map(t=>`<option value="${t}" ${draft.timeout===t?'selected':''}>${t} ثانية</option>`).join('')}
+            </select>${icon('chevd',14)}</div>
+            <div class="hintline">${icon('info',13)} تُطبق على بدء الاتصال — البث المستمر لا ينقطع بعدها.</div>
+          </div>
+        </div>`}
+      <div class="settings-actions">
+        <button class="btn btn-cyan" id="check-btn" data-action="check-conn">${icon('wifi',16)} فحص الاتصال</button>
+        <button class="btn btn-primary" data-action="save-settings">${icon('check',16)} حفظ الإعدادات</button>
+        <span style="flex:1"></span>
+        <button class="btn btn-ghost" data-action="reset-settings">${icon('refresh',15)} استعادة الافتراضي</button>
+      </div>
+      <div id="check-result">${checkResultHTML()}</div>
+    </div>`;
+}
+function checkResultHTML(){
+  const c=ui.check;
+  if(!c||c.pid!==draft.provider)return '';
+  if(c.pending)return `<div class="check-result pending"><span class="spin">${icon('refresh',16)}</span> جارٍ فحص الاتصال بـ ${esc(PROVIDERS[c.pid].name)}…</div>`;
+  if(c.ok){
+    return `<div class="check-result ok">
+      <div class="cr-head">${icon('check',18)} الاتصال ناجح</div>
+      <div class="cr-meta">
+        <span>زمن الاستجابة: <b>${c.latency} ms</b></span>
+        <span>النماذج المتاحة: <b>${c.models.length}</b></span>
+        ${c.version?`<span>الإصدار: <b>${esc(c.version)}</b></span>`:''}
+      </div>
+      ${c.models.length?`<div class="cr-models">${c.models.slice(0,12).map(m=>`<button class="model-chip" data-action="pick-model" data-model="${esc(m)}" title="استخدام هذا النموذج">${esc(m)}</button>`).join('')}${c.models.length>12?`<span style="font-size:10.5px;color:var(--faint);align-self:center">+${c.models.length-12} أخرى</span>`:''}</div>
+      <div style="font-size:10.5px;color:var(--faint);margin-top:8px">انقر على نموذج لاختياره، ثم احفظ الإعدادات.</div>`:''}
+    </div>`;
+  }
+  const P=PROVIDERS[c.pid];
+  return `<div class="check-result err">
+    <div class="cr-head">${icon('alert',18)} فشل الاتصال</div>
+    <div class="cr-err-msg">${esc(c.error)}</div>
+    ${c.hint?`<div class="cr-hint">${esc(c.hint)}
+      ${c.cmd?`<div class="cmd-block"><span>${esc(c.cmd)}</span><button class="icon-btn" data-action="copy-cmd" data-cmd="${esc(c.cmd)}" aria-label="نسخ الأمر">${icon('copy',14)}</button></div>`:''}
+      ${c.cmdWin?`<div class="cmd-block"><small>Windows</small><span style="flex:1">${esc(c.cmdWin)}</span><button class="icon-btn" data-action="copy-cmd" data-cmd="${esc(c.cmdWin)}" aria-label="نسخ أمر ويندوز">${icon('copy',14)}</button></div>`:''}
+    </div>`:''}
+  </div>`;
+}
+function refreshCheckResult(){const b=$('#check-result');if(b)b.innerHTML=checkResultHTML();}
+
+/* ---------- connection check ---------- */
+function normalizeBase(u,kind){
+  u=(u||'').trim().replace(/\/+$/,'');
+  if(!u)return '';
+  try{const x=new URL(u);if(kind!=='ollama'&&(x.pathname==='/'||x.pathname===''))u+='/v1';}catch{}
+  return u;
+}
+function fetchT(url,opts,ms){
+  const c=new AbortController();let timedOut=false;
+  const t=setTimeout(()=>{timedOut=true;c.abort();},ms);
+  return fetch(url,{...opts,signal:c.signal})
+    .catch(e=>{if(timedOut)throw new Error('TIMEOUT');throw e;})
+    .finally(()=>clearTimeout(t));
+}
+async function apiErr(res){
+  let t='';try{t=(await res.text()).slice(0,160);}catch{}
+  const map={401:'مفتاح API مرفوض أو مفقود (401).',403:'الوصول مرفوض (403) — تحقق من صلاحيات المفتاح.',404:'المسار غير موجود (404) — تحقق من عنوان API، هل ينتهي بـ /v1؟',400:'طلب مرفوض (400) — تأكد من اسم النموذج وصيغة العنوان.'};
+  const e=new Error(map[res.status]||(res.status>=500?`خطأ في الخادم (${res.status}).`:`استجابة غير متوقعة (${res.status}).`)+(t?' '+t:''));
+  e.status=res.status;return e;
+}
+function errText(e){
+  if(e&&e.message==='TIMEOUT')return 'انتهت مهلة الاتصال — الخادم لا يستجيب على هذا العنوان.';
+  if(e instanceof TypeError)return 'تعذر الوصول إلى الخادم — تحقق من تشغيله، أو أن المتصفح يحجب الطلب (CORS).';
+  return e&&e.message?e.message:'خطأ غير معروف.';
+}
+let checking=false;
+async function checkConnection(){
+  if(checking)return;
+  checking=true;
+  const pid=draft.provider,P=PROVIDERS[pid],conn=draft.conn[pid];
+  ui.check={pid,pending:true};refreshCheckResult();
+  const btn=$('#check-btn');if(btn){btn.disabled=true;btn.innerHTML=`<span class="spin">${icon('refresh',16)}</span> جارٍ الفحص…`;}
+  let result;
+  const t0=performance.now();
+  try{
+    if(P.kind==='sim'){
+      await sleep(160);
+      result={ok:true,latency:6+Math.round(Math.random()*9),models:Object.keys(SIM_MODELS),version:'داخل المتصفح'};
+    }else{
+      const base=normalizeBase(conn.url,P.kind);
+      if(!base)throw new Error('أدخل عنوان API أولاً.');
+      if(P.kind==='ollama'){
+        const res=await fetchT(base+'/api/tags',{},draft.timeout*1000);
+        if(!res.ok)throw await apiErr(res);
+        const j=await res.json();
+        const models=(j.models||[]).map(m=>m.name);
+        let version='';
+        try{const vr=await fetchT(base+'/api/version',{},4000);if(vr.ok)version=(await vr.json()).version||'';}catch{}
+        result={ok:true,latency:Math.round(performance.now()-t0),models,version};
+      }else{
+        const headers=conn.key?{Authorization:'Bearer '+conn.key}:{};
+        const res=await fetchT(base+'/models',{headers},draft.timeout*1000);
+        if(!res.ok)throw await apiErr(res);
+        const j=await res.json();
+        result={ok:true,latency:Math.round(performance.now()-t0),models:(j.data||[]).map(m=>m.id)};
+      }
+    }
+  }catch(e){
+    const net=e instanceof TypeError||e.message==='TIMEOUT';
+    result={ok:false,error:errText(e),hint:net?P.hint:(e.status===400?'تأكد من اسم النموذج ومن أن الخادم يدعم هذا المسار.':null),cmd:net?P.cmd:null,cmdWin:net?P.cmdWin:null};
+  }
+  checking=false;
+  ui.check={pid,...result};
+  if(result.ok){
+    settings.modelsCache[pid]=result.models;saveSettings();
+    $('#models-list').innerHTML=result.models.map(m=>`<option value="${esc(m)}">`).join('');
+    if(!draft.conn[pid].model&&result.models[0]){draft.conn[pid].model=result.models[0];const f=$('#f-model');if(f)f.value=result.models[0];}
+    if(pid===settings.provider){lastCheck={pid,ok:true,at:Date.now()};persist('miqyas.check.v1',lastCheck);}
+  }else if(pid===settings.provider){lastCheck={pid,ok:false,at:Date.now()};persist('miqyas.check.v1',lastCheck);}
+  refreshCheckResult();
+  if(btn){btn.disabled=false;btn.innerHTML=`${icon('wifi',16)} فحص الاتصال`;}
+  updatePill();
+}
+
+/* ================================================================
+   ENGINE
+   ================================================================ */
+function fetchStream(url,opts,timeoutMs,extSignal){
+  const c=new AbortController();let timedOut=false;
+  const onExt=()=>c.abort();
+  if(extSignal){if(extSignal.aborted)c.abort();else extSignal.addEventListener('abort',onExt,{once:true});}
+  const t=setTimeout(()=>{timedOut=true;c.abort();},timeoutMs);
+  return fetch(url,{...opts,signal:c.signal})
+    .then(res=>{clearTimeout(t);return res;})
+    .catch(e=>{clearTimeout(t);if(timedOut&&!(extSignal&&extSignal.aborted))throw new Error('TIMEOUT');throw e;})
+    .finally(()=>{if(extSignal)extSignal.removeEventListener('abort',onExt);});
+}
+async function simRun(p,conn,hooks,signal){
+  const meta=SIM_MODELS[conn.model]||SIM_MODELS['simula-7b'];
+  const text=simResponseFor(p);
+  const promptTokens=estTokens(p.text);
+  const promptTps=meta.read*(0.85+Math.random()*0.3);
+  const prefill=promptTokens/promptTps*1000;
+  const ttftMs=meta.ttft[0]+Math.random()*(meta.ttft[1]-meta.ttft[0])+prefill;
+  const check=()=>{if(signal.aborted)throw new DOMException('Aborted','AbortError');};
+  await sleep(ttftMs);check();
+  const words=text.match(/\S+\s*|\s+/g)||[text];
+  const pieces=[];
+  for(const w of words){const core=w.trim();if(core.length>6){const cut=Math.ceil(core.length/2);pieces.push(w.slice(0,cut),w.slice(cut));}else pieces.push(w);}
+  const tps=meta.tps*(0.9+Math.random()*0.2);
+  for(const piece of pieces){
+    check();
+    let d=(1000/tps)*(0.65+Math.random()*0.7);
+    if(Math.random()<0.03)d+=60+Math.random()*90;
+    await sleep(d);check();
+    hooks.token(piece);
+  }
+  return {promptTokens,promptTps,estimated:false};
+}
+async function ollamaRun(p,conn,hooks,signal,timeout){
+  const base=normalizeBase(conn.url,'ollama');
+  const res=await fetchStream(base+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:conn.model,messages:[{role:'user',content:p.text}],stream:true,options:{num_predict:p.maxTokens,temperature:0.7}})},timeout,signal);
+  if(!res.ok)throw await apiErr(res);
+  const reader=res.body.getReader(),dec=new TextDecoder();
+  let buf='',final=null;
+  while(true){
+    const {done,value}=await reader.read();
+    if(done)break;
+    buf+=dec.decode(value,{stream:true});
+    const lines=buf.split('\n');buf=lines.pop();
+    for(const line of lines){
+      const s=line.trim();if(!s)continue;
+      let j;try{j=JSON.parse(s);}catch{continue;}
+      if(j.error)throw new Error(j.error);
+      const d=j.message&&j.message.content;
+      if(d)hooks.token(d);
+      if(j.done){final=j;break;}
+    }
+    if(final)break;
+  }
+  if(final&&final.eval_count&&final.eval_duration){
+    const genTps=final.eval_count/(final.eval_duration/1e9);
+    const promptTps=final.prompt_eval_duration>0?final.prompt_eval_count/(final.prompt_eval_duration/1e9):null;
+    return {tokensOverride:final.eval_count,promptTokens:final.prompt_eval_count??estTokens(p.text),genTpsOverride:genTps,promptTps,estimated:false};
+  }
+  return {promptTokens:estTokens(p.text),promptTps:null,estimated:true};
+}
+async function openaiRun(p,conn,hooks,signal,timeout){
+  const base=normalizeBase(conn.url,'openai');
+  const headers={'Content-Type':'application/json',...(conn.key?{Authorization:'Bearer '+conn.key}:{})};
+  const res=await fetchStream(base+'/chat/completions',{method:'POST',headers,
+    body:JSON.stringify({model:conn.model,messages:[{role:'user',content:p.text}],stream:true,temperature:0.7,max_tokens:p.maxTokens})},timeout,signal);
+  if(!res.ok)throw await apiErr(res);
+  const ct=res.headers.get('content-type')||'';
+  if(ct.includes('application/json')){
+    const t0=performance.now();
+    const j=await res.json();
+    if(j.error)throw new Error(j.error.message||'خطأ من الخادم');
+    const text=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'';
+    if(text)hooks.token(text);
+    const tk=(j.usage&&j.usage.completion_tokens)||estTokens(text)||1;
+    const dur=Math.max((performance.now()-t0)/1000+0.5,0.5);
+    return {tokensOverride:tk,promptTokens:(j.usage&&j.usage.prompt_tokens)||estTokens(p.text),genTpsOverride:tk/dur,promptTps:null,estimated:!(j.usage)};
+  }
+  const reader=res.body.getReader(),dec=new TextDecoder();
+  let buf='',usage=null;
+  while(true){
+    const {done,value}=await reader.read();
+    if(done)break;
+    buf+=dec.decode(value,{stream:true});
+    const lines=buf.split('\n');buf=lines.pop();
+    for(const line of lines){
+      const s=line.trim();
+      if(!s.startsWith('data:'))continue;
+      const payload=s.slice(5).trim();
+      if(payload==='[DONE]')continue;
+      let j;try{j=JSON.parse(payload);}catch{continue;}
+      if(j.error)throw new Error(j.error.message||'خطأ من الخادم');
+      if(j.usage)usage=j.usage;
+      const d=j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content;
+      if(d)hooks.token(d);
+    }
+  }
+  return {tokensOverride:usage?usage.completion_tokens:null,promptTokens:(usage&&usage.prompt_tokens)||estTokens(p.text),promptTps:null,estimated:!usage};
+}
+
+/* ================================================================
+   SESSION / DRAWER
+   ================================================================ */
+function setM(id,val){const el=$('#m-'+id);if(el)el.textContent=val;}
+function appendConsole(s,chunk){
+  if(s.closed)return;
+  const t=$('#console-text');if(!t)return;
+  t.textContent+=chunk;
+  if(s.consoleAuto){const c=$('#console');if(c)c.scrollTop=c.scrollHeight;}
+}
+function resetConsole(s){const t=$('#console-text');if(t)t.textContent='';s.consoleAuto=true;const r=$('#resume-scroll');if(r)r.style.display='none';const c=$('#console');if(c)c.scrollTop=0;}
+function setDrawerStatus(kind,text){
+  const el=$('#drawer-status');if(!el)return;
+  const cls={run:'st-run',done:'st-done',err:'st-err',stop:'st-stop'}[kind]||'st-stop';
+  el.className='d-chip '+cls;
+  el.innerHTML=(kind==='run'?'<span class="dot"></span>':'')+esc(text);
+}
+function queueRowHTML(p,i){
+  return `<div class="q-row q-pending" id="q-${i}"><span class="q-ic">${icon('clock',13)}</span><span class="q-title">${i+1}. ${esc(p.title)}</span><span class="q-tps"></span></div>`;
+}
+function setQueueState(i,state,tps){
+  const row=$('#q-'+i);if(!row)return;
+  row.className='q-row q-'+state;
+  const ic={pending:'clock',running:'refresh',done:'check',error:'x',cancel:'minus',skip:'minus'}[state];
+  row.querySelector('.q-ic').innerHTML=state==='running'?`<span class="spin">${icon('refresh',13)}</span>`:icon(ic,13);
+  if(tps!=null)row.querySelector('.q-tps').textContent=fmt(tps)+' t/s';
+}
+function openDrawerDOM(s){
+  const root=$('#drawer-root');
+  root.innerHTML=`
+  <div class="backdrop" id="drawer-backdrop" data-action="drawer-backdrop"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="جلسة الاختبار">
+    <div class="drawer-head">
+      <div style="min-width:0">
+        <div class="drawer-title" id="drawer-title">${s.mode==='suite'?`تشغيل المجموعة كاملة (${s.queue.length} اختبارات)`:`اختبار: ${esc(s.queue[0].title)}`}</div>
+        <div class="drawer-chips">
+          <span class="d-chip">${icon(s.prov.ic,11)} ${esc(s.prov.name)}</span>
+          <span class="d-chip mono">${esc(s.conn.model||'—')}</span>
+          ${s.prov.kind==='sim'?'<span class="d-chip st-sim">محاكاة</span>':''}
+          <span class="d-chip st-run" id="drawer-status"><span class="dot"></span>يعمل…</span>
+        </div>
+      </div>
+      <button class="icon-btn" data-action="drawer-close" aria-label="إغلاق">${icon('x',17)}</button>
+    </div>
+    <div class="metric-strip">
+      <div class="metric" style="--c:var(--green)"><div class="m-label">التوليد</div><div class="m-val" id="m-gen">0.0</div><div class="m-unit">توكن/ث</div></div>
+      <div class="metric" style="--c:var(--cyan)"><div class="m-label">القراءة</div><div class="m-val" id="m-read">…</div><div class="m-unit">توكن/ث</div></div>
+      <div class="metric" style="--c:var(--amber)"><div class="m-label">أول توكن</div><div class="m-val" id="m-ttft">—</div><div class="m-unit">ملي ثانية</div></div>
+      <div class="metric" style="--c:var(--blue)"><div class="m-label">توكنات</div><div class="m-val" id="m-tok">0</div><div class="m-unit">مولّدة</div></div>
+      <div class="metric" style="--c:var(--text)"><div class="m-label">الزمن</div><div class="m-val" id="m-time">0.0</div><div class="m-unit">ثانية</div></div>
+    </div>
+    <div class="run-queue ${s.mode==='suite'?'show':''}" id="run-queue">${s.mode==='suite'?s.queue.map((p,i)=>queueRowHTML(p,i)).join(''):''}</div>
+    <div class="console-head"><i class="d1"></i><i class="d2"></i><i class="d3"></i><span>stdout · streaming</span></div>
+    <div class="console-wrap">
+      <div class="console" id="console"><span id="console-text"></span><span class="caret" id="console-caret"></span></div>
+      <button class="btn btn-cyan btn-sm resume-chip" id="resume-scroll" data-action="drawer-resume" style="display:none">${icon('chevd',13)} متابعة البث</button>
+    </div>
+    <div id="drawer-error-slot"></div>
+    <div class="drawer-summary" id="drawer-summary"></div>
+    <div class="drawer-foot" id="drawer-foot"></div>
+  </aside>`;
+  document.body.classList.add('locked');
+  requestAnimationFrame(()=>{requestAnimationFrame(()=>{
+    const b=$('#drawer-backdrop'),d=$('.drawer');
+    if(b)b.classList.add('show');if(d)d.classList.add('open');
+  });});
+  const cons=$('#console');
+  cons.addEventListener('scroll',()=>{
+    const auto=cons.scrollTop+cons.clientHeight>=cons.scrollHeight-60;
+    s.consoleAuto=auto;
+    const r=$('#resume-scroll');if(r)r.style.display=auto?'none':'';
+  });
+  renderFoot(s);
+}
+function renderFoot(s){
+  const f=$('#drawer-foot');if(!f||s.closed)return;
+  const running=s.active;
+  f.innerHTML=`
+    ${running?`<button class="btn btn-danger btn-sm" data-action="drawer-stop">${icon('stop',13)} إيقاف الاختبار</button>`:''}
+    ${!running&&s.mode==='single'?`<button class="btn btn-green btn-sm" data-action="drawer-rerun">${icon('refresh',13)} إعادة التشغيل</button>`:''}
+    ${!running&&s.results.length?`<button class="btn btn-ghost btn-sm" data-action="drawer-copy">${icon('copy',13)} نسخ المخرجات</button>`:''}
+    <span class="spacer"></span>
+    ${!running&&s.results.length?`<a class="btn btn-primary btn-sm" href="#/dashboard" data-action="drawer-close">${icon('gauge',13)} لوحة القياس</a>`:''}
+    <button class="btn btn-ghost btn-sm" data-action="drawer-close">${running?'إيقاف وإغلاق':'إغلاق'}</button>`;
+}
+function stopTimer(s){if(s.timer){clearInterval(s.timer);s.timer=null;}}
+function startTimer(s){
+  stopTimer(s);
+  s.timer=setInterval(()=>{
+    const r=s.run;if(!r||s.closed)return;
+    const now=performance.now();
+    setM('time',((now-r.startAt)/1000).toFixed(1));
+    if(r.firstAt&&r.tokens>1)setM('gen',((r.tokens-1)/((now-r.firstAt)/1000)).toFixed(1));
+    setM('tok',String(r.tokens));
+  },100);
+}
+async function executePrompt(p,s){
+  s.run={tokens:0,firstAt:0,lastAt:0,startAt:performance.now(),ttft:null,out:''};
+  setM('gen','0.0');setM('read','…');setM('ttft','—');setM('tok','0');setM('time','0.0');
+  startTimer(s);
+  const hooks={token:chunk=>{
+    const r=s.run;const now=performance.now();
+    if(!r.firstAt){r.firstAt=now;r.ttft=now-r.startAt;setM('ttft',String(Math.round(r.ttft)));}
+    r.lastAt=now;r.tokens++;r.out+=chunk;
+    appendConsole(s,chunk);
+  }};
+  let res;
+  try{
+    const timeout=(settings.timeout||30)*1000;
+    if(s.prov.kind==='sim')res=await simRun(p,s.conn,hooks,s.controller.signal);
+    else if(s.prov.kind==='ollama')res=await ollamaRun(p,s.conn,hooks,s.controller.signal,timeout);
+    else res=await openaiRun(p,s.conn,hooks,s.controller.signal,timeout);
+  }finally{stopTimer(s);}
+  const r=s.run;
+  const dur=Math.max((performance.now()-r.startAt)/1000,0.001);
+  const tokens=res.tokensOverride??r.tokens;
+  const genTime=(r.lastAt-r.firstAt)/1000;
+  const genTps=res.genTpsOverride??(tokens>1&&genTime>0.02?(tokens-1)/genTime:tokens/dur);
+  return {
+    id:uid(),at:Date.now(),promptId:p.id,title:p.title,cat:p.cat,
+    provider:s.provider,providerName:s.prov.name,model:s.conn.model||'—',
+    tokens,promptTokens:res.promptTokens??estTokens(p.text),
+    genTps,promptTps:Number.isFinite(res.promptTps)?res.promptTps:null,
+    ttft:r.ttft??dur*1000,duration:dur,
+    estimated:!!res.estimated,simulated:s.prov.kind==='sim',seeded:false,
+    output:r.out.slice(0,6000)
+  };
+}
+async function startSession(list,mode){
+  if(session&&session.active){toast('هناك جلسة اختبار تعمل بالفعل.',{type:'warn'});return;}
+  if(!list.length)return;
+  if(session&&!session.active)closeDrawer(true);
+  const prov=PROVIDERS[settings.provider],conn=clone(getConn());
+  if(prov.kind!=='sim'){
+    if(!conn.url||!conn.url.trim()){toast('أدخل عنوان API أولاً من الإعدادات.',{type:'warn'});location.hash='#/settings';return;}
+    if(!conn.model||!conn.model.trim()){toast('حدد اسم النموذج أولاً من الإعدادات.',{type:'warn'});location.hash='#/settings';return;}
+  }
+  const s={mode,queue:list.slice(),results:[],idx:0,canceled:false,closed:false,active:true,
+    controller:null,timer:null,run:null,consoleAuto:true,currentId:null,
+    provider:settings.provider,prov,conn,lastOutput:''};
+  session=s;
+  lastFocus=document.activeElement;
+  openDrawerDOM(s);
+  updatePill();
+  if(ui.view==='home')renderGrid();
+  for(let i=0;i<s.queue.length;i++){
+    if(s.canceled||s.closed){for(let j=i;j<s.queue.length;j++)setQueueState(j,s.canceled?'skip':'skip');break;}
+    s.idx=i;const p=s.queue[i];s.currentId=p.id;
+    setQueueState(i,'running');
+    if(!s.closed){resetConsole(s);setDrawerStatus('run',s.mode==='suite'?`يعمل ${i+1} من ${s.queue.length}…`:'يعمل…');
+      if(s.mode==='suite'){const t=$('#drawer-title');if(t)t.textContent=`تشغيل المجموعة (${i+1}/${s.queue.length}): ${p.title}`;}}
+    if(ui.view==='home')renderGrid();
+    s.controller=new AbortController();
+    try{
+      const rec=await executePrompt(p,s);
+      if(s.canceled||s.closed){setQueueState(i,'cancel');break;}
+      runs.unshift(rec);saveRuns();
+      s.results.push(rec);s.lastOutput=rec.output;
+      setQueueState(i,'done',rec.genTps);
+      if(!s.closed){
+        setM('gen',fmt(rec.genTps));setM('read',Number.isFinite(rec.promptTps)?fmt(rec.promptTps):'—');
+        setM('ttft',String(Math.round(rec.ttft)));setM('tok',fmtInt(rec.tokens));setM('time',fmt(rec.duration));
+      }
+      if(i<s.queue.length-1&&!s.canceled){await sleep(420);}
+    }catch(e){
+      if(s.closed){setQueueState(i,'cancel');break;}
+      if(e&&e.name==='AbortError'){setQueueState(i,'cancel');for(let j=i+1;j<s.queue.length;j++)setQueueState(j,'skip');break;}
+      setQueueState(i,'error');
+      for(let j=i+1;j<s.queue.length;j++)setQueueState(j,'skip');
+      showDrawerError(s,e);
+      s.hadError=true;
+      break;
+    }
+  }
+  finalizeSession(s);
+}
+function showDrawerError(s,e){
+  if(s.closed)return;
+  const slot=$('#drawer-error-slot');if(!slot)return;
+  const net=e instanceof TypeError||(e&&e.message==='TIMEOUT');
+  const hint=net?s.prov.hint:(e&&e.status===400?'تأكد من اسم النموذج في الإعدادات، ومن أن الخادم يدعم هذا المسار.':null);
+  slot.innerHTML=`<div class="drawer-error">
+    <b>${icon('alert',15)} تعذر إكمال الاختبار</b>
+    ${esc(errText(e))}
+    ${hint?`<div style="margin-top:6px;border-top:1px dashed rgba(255,92,108,.25);padding-top:8px">${esc(hint)}</div>`:''}
+    ${net&&s.prov.cmd?`<div class="cmd-block"><span>${esc(s.prov.cmd)}</span><button class="icon-btn" data-action="copy-cmd" data-cmd="${esc(s.prov.cmd)}" aria-label="نسخ الأمر">${icon('copy',14)}</button></div>`:''}
+    <div style="margin-top:10px"><a class="btn btn-ghost btn-sm" href="#/settings" data-action="drawer-close">${icon('gear',13)} فتح الإعدادات</a></div>
+  </div>`;
+}
+function finalizeSession(s){
+  s.active=false;s.currentId=null;
+  stopTimer(s);
+  updatePill();
+  if(s.closed){if(session===s)session=null;return;}
+  const caret=$('#console-caret');if(caret)caret.style.display='none';
+  const sum=$('#drawer-summary');
+  const n=s.results.length;
+  if(s.hadError){setDrawerStatus('err','توقف بخطأ');}
+  else if(s.canceled&&n===0){setDrawerStatus('stop','أُلغيت الجلسة');}
+  else if(s.canceled){setDrawerStatus('stop',`أُوقفت — اكتمل ${n}`);}
+  else{setDrawerStatus('done',s.mode==='suite'?`اكتملت المجموعة (${n})`:'اكتمل الاختبار');}
+  if(sum){
+    if(n===0){
+      sum.classList.add('show');
+      sum.innerHTML=`<div class="sum-note" style="margin:0">${s.hadError?'لم تُحفظ نتائج هذه الجلسة — راجع رسالة الخطأ أعلاه ثم أعد المحاولة.':'أُلغيت الجلسة قبل اكتمال أي اختبار — لم تُحفظ نتائج.'}</div>`;
+    }else if(s.mode==='single'){
+      const r=s.results[0];
+      sum.classList.add('show');
+      sum.innerHTML=`
+        <div class="sum-big"><span class="s-val" id="sum-count">0.0</span><span class="s-label">توكن/ث — سرعة التوليد (الكتابة)</span>${r.simulated?'<span class="sim-tag">محاكاة</span>':''}${r.estimated?'<span class="est-tag">عدّ تقديري</span>':''}</div>
+        <div class="sum-chips">
+          <span class="sum-chip">القراءة: <b>${Number.isFinite(r.promptTps)?fmt(r.promptTps)+' t/s':'—'}</b></span>
+          <span class="sum-chip">أول توكن: <b>${fmtInt(r.ttft)} ms</b></span>
+          <span class="sum-chip">التوكنات: <b>${fmtInt(r.tokens)}</b> توليد + <b>${fmtInt(r.promptTokens)}</b> قراءة</span>
+          <span class="sum-chip">الزمن: <b>${fmt(r.duration)} ث</b></span>
+        </div>
+        ${r.estimated?'<div class="sum-note">عدّ التوكنات تقديري عبر واجهة OpenAI المتوافقة — استخدم Ollama للحصول على قياسات رسمية دقيقة من الخادم.</div>':'<div class="sum-note">حُفظت النتيجة في لوحة القياس ✓</div>'}`;
+      countUp($('#sum-count'),r.genTps);
+    }else{
+      const avg=s.results.reduce((a,r)=>a+r.genTps,0)/n;
+      const totT=s.results.reduce((a,r)=>a+r.tokens+r.promptTokens,0);
+      const totD=s.results.reduce((a,r)=>a+r.duration,0);
+      sum.classList.add('show');
+      sum.innerHTML=`
+        <div class="sum-big"><span class="s-val" id="sum-count">0.0</span><span class="s-label">توكن/ث — متوسط التوليد عبر المجموعة</span></div>
+        <div class="sum-chips">
+          <span class="sum-chip">اكتمل: <b>${n}/${s.queue.length}</b></span>
+          <span class="sum-chip">إجمالي التوكنات: <b>${fmtInt(totT)}</b></span>
+          <span class="sum-chip">زمن التشغيل: <b>${fmt(totD,0)} ث</b></span>
+        </div>
+        <div class="sum-note">حُفظت ${n} نتيجة في لوحة القياس ✓ — قارن أداء كل برومتر من الرسم البياني.</div>`;
+      countUp($('#sum-count'),avg);
+    }
+  }
+  renderFoot(s);
+  if(ui.view==='home')renderHome();
+  else if(ui.view==='dashboard')renderDash();
+}
+function countUp(el,target){
+  if(!el)return;
+  const t0=performance.now(),dur=550;
+  const step=now=>{const k=Math.min(1,(now-t0)/dur);const e=1-Math.pow(1-k,3);el.textContent=fmt(target*e);if(k<1&&el.isConnected)requestAnimationFrame(step);};
+  requestAnimationFrame(step);
+}
+function closeDrawer(instant=false){
+  const s=session;
+  const root=$('#drawer-root');
+  if(s){
+    s.closed=true;
+    if(s.active){s.canceled=true;if(s.controller)s.controller.abort();stopTimer(s);}
+    if(session===s&&!s.active)session=null;
+  }
+  const d=$('.drawer'),b=$('#drawer-backdrop');
+  if(instant){root.innerHTML='';}
+  else{
+    if(d)d.classList.remove('open');
+    if(b)b.classList.remove('show');
+    setTimeout(()=>{if(!$('.drawer.open'))root.innerHTML='';},300);
+  }
+  if(!$('.modal-backdrop'))document.body.classList.remove('locked');
+  updatePill();
+  if(ui.view==='home')renderGrid();
+  if(lastFocus&&lastFocus.isConnected){try{lastFocus.focus();}catch{}}
+}
+
+/* ================================================================
+   PROMPT MODAL
+   ================================================================ */
+function openPromptModal(p){
+  lastFocus=document.activeElement;
+  const edit=!!p;
+  const root=$('#modal-root');
+  root.innerHTML=`
+  <div class="modal-backdrop" data-action="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="${edit?'تعديل برومتر':'برومتر جديد'}">
+      <h2>${icon(edit?'pen':'plus',19)} ${edit?'تعديل البرومتر':'برومتر اختبار جديد'}</h2>
+      <form id="prompt-form" data-id="${edit?p.id:''}">
+        <div class="form-grid">
+          <div class="field full"><label>عنوان الاختبار</label><input name="title" type="text" required maxlength="60" value="${edit?esc(p.title):''}" placeholder="مثال: اختبار الاستدلال المنطقي"></div>
+          <div class="field"><label>الفئة</label><div class="select-wrap" style="width:100%"><select name="cat" style="width:100%;appearance:none;-webkit-appearance:none;background:var(--bg1);border:1px solid var(--line);border-radius:11px;padding:10px 14px 10px 34px;color:var(--text);font-size:13px;cursor:pointer">
+            ${Object.entries(CATS).map(([k,c])=>`<option value="${k}" ${edit&&p.cat===k?'selected':''}>${c.label}</option>`).join('')}
+          </select>${icon('chevd',14)}</div></div>
+          <div class="field"><label>الصعوبة</label><div class="select-wrap" style="width:100%"><select name="diff" style="width:100%;appearance:none;-webkit-appearance:none;background:var(--bg1);border:1px solid var(--line);border-radius:11px;padding:10px 14px 10px 34px;color:var(--text);font-size:13px;cursor:pointer">
+            <option value="1" ${edit&&p.diff===1?'selected':''}>سهل</option><option value="2" ${edit&&p.diff===2?'selected':''} ${!edit?'selected':''}>متوسط</option><option value="3" ${edit&&p.diff===3?'selected':''}>صعب</option>
+          </select>${icon('chevd',14)}</div></div>
+          <div class="field full"><label>نص البرومتر</label><textarea name="text" required maxlength="4000" placeholder="اكتب التعليمات التي ستُرسل إلى النموذج…">${edit?esc(p.text):''}</textarea></div>
+          <div class="field full"><label>حد التوكنات المولّدة <span class="opt">max_tokens</span></label><input name="maxTokens" type="number" min="16" max="4096" step="16" value="${edit?p.maxTokens:512}"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-action="modal-close">إلغاء</button>
+          <button type="submit" class="btn btn-primary">${icon('check',15)} ${edit?'حفظ التعديلات':'إضافة البرومتر'}</button>
+        </div>
+      </form>
+    </div>
+  </div>`;
+  document.body.classList.add('locked');
+  const f=root.querySelector('input[name=title]');if(f)f.focus();
+}
+function closeModal(){
+  $('#modal-root').innerHTML='';
+  if(!$('.drawer.open'))document.body.classList.remove('locked');
+  if(lastFocus&&lastFocus.isConnected){try{lastFocus.focus();}catch{}}
+}
+function submitPromptForm(form){
+  const fd=new FormData(form);
+  const title=(fd.get('title')||'').trim();
+  const text=(fd.get('text')||'').trim();
+  if(!title||!text){toast('العنوان ونص البرومتر مطلوبان.',{type:'warn'});return;}
+  const data={title,text,cat:fd.get('cat'),diff:clampN(parseInt(fd.get('diff'))||2,1,3),maxTokens:clampN(parseInt(fd.get('maxTokens'))||512,16,4096)};
+  const id=form.dataset.id;
+  if(id){
+    const idx=prompts.findIndex(p=>p.id===id);
+    if(idx>-1){prompts[idx]={...prompts[idx],...data};toast('تم تحديث البرومتر.');}
+  }else{
+    prompts.unshift({id:uid(),custom:true,...data});toast('تمت إضافة البرومتر إلى المكتبة.');
+  }
+  savePrompts();closeModal();
+  if(ui.view==='home')renderHome();
+}
+
+/* ================================================================
+   EXPORT
+   ================================================================ */
+function exportJSON(){
+  if(!runs.length){toast('لا توجد نتائج للتصدير.',{type:'warn'});return;}
+  const payload={app:'مِقياس — LLM Bench',exportedAt:new Date().toISOString(),device:deviceInfo,runs};
+  download(`miqyas-runs-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(payload,null,2),'application/json;charset=utf-8');
+  toast('تم تصدير ملف JSON.');
+}
+function exportCSV(){
+  if(!runs.length){toast('لا توجد نتائج للتصدير.',{type:'warn'});return;}
+  const head=['التاريخ','الاختبار','الفئة','المزوّد','النموذج','توكنات التوليد','توكنات القراءة','سرعة التوليد (t/s)','سرعة القراءة (t/s)','أول توكن (ms)','المدة (s)','محاكاة','تقديري'];
+  const cell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+  const rows=sortedRuns().map(r=>[new Date(r.at).toISOString(),r.title,(CATS[r.cat]||{}).label||r.cat,r.providerName,r.model,r.tokens,r.promptTokens,fmt(r.genTps),Number.isFinite(r.promptTps)?fmt(r.promptTps):'',Math.round(r.ttft),fmt(r.duration),r.simulated?'نعم':'لا',r.estimated?'نعم':'لا'].map(cell).join(','));
+  download(`miqyas-runs-${new Date().toISOString().slice(0,10)}.csv`,'\uFEFF'+head.join(',')+'\n'+rows.join('\n'),'text/csv;charset=utf-8');
+  toast('تم تصدير ملف CSV.');
+}
+
+/* ================================================================
+   TOOLTIP
+   ================================================================ */
+const tip=$('#tip');
+function showTip(target,e){
+  let d;try{d=JSON.parse(target.dataset.tt);}catch{return;}
+  tip.innerHTML=`<div class="tt-title">${esc(d.t)}</div><span class="tt-val" style="color:${d.c}">${esc(d.v)}</span><div class="tt-sub">${esc(d.s)}</div>`;
+  tip.classList.add('show');
+  const w=tip.offsetWidth,h=tip.offsetHeight;
+  const r=target.getBoundingClientRect();
+  let x=clampN((e.clientX||r.left+r.width/2)-w/2,8,window.innerWidth-w-8);
+  let y=r.top-h-10;if(y<70)y=r.bottom+10;
+  tip.style.left=x+'px';tip.style.top=y+'px';
+}
+function hideTip(){tip.classList.remove('show');}
+
+/* ================================================================
+   ACTIONS / EVENTS
+   ================================================================ */
+const ACTIONS={
+  'goto-settings':()=>{location.hash='#/settings';},
+  'run-prompt':el=>{const p=prompts.find(x=>x.id===el.dataset.id);if(p)startSession([p],'single');},
+  'run-all':()=>startSession(prompts,'suite'),
+  'new-prompt':()=>openPromptModal(null),
+  'edit-prompt':el=>{const p=prompts.find(x=>x.id===el.dataset.id);if(p)openPromptModal(p);},
+  'del-prompt':el=>{
+    const idx=prompts.findIndex(x=>x.id===el.dataset.id);if(idx<0)return;
+    const [p]=prompts.splice(idx,1);savePrompts();renderHome();
+    toast(`حُذف «${p.title}»`,{type:'warn',action:'تراجع',dur:6000,onAction:()=>{prompts.splice(Math.min(idx,prompts.length),0,p);savePrompts();if(ui.view==='home')renderHome();}});
+  },
+  'toggle-card':el=>{el.classList.toggle('expanded');},
+  'filter-cat':el=>{ui.cat=el.dataset.cat;renderGrid();},
+  'clear-filters':()=>{ui.cat='all';ui.search='';renderHome();},
+  'dismiss-sim-hint':()=>{uiPrefs.hideSimHint=true;saveUi();const b=$('#sim-hint');if(b)b.remove();},
+  'dismiss-seed-banner':()=>{uiPrefs.hideSeedBanner=true;saveUi();renderDash();},
+  'clear-seeded':()=>{
+    const snap=runs.slice();
+    runs=runs.filter(r=>!r.seeded);saveRuns();renderDash();
+    toast('تم مسح النتائج التجريبية.',{action:'تراجع',dur:6000,onAction:()=>{runs=snap;saveRuns();renderCurrent();}});
+  },
+  'select-provider':el=>{draft.provider=el.dataset.pid;ui.check=null;renderSettings();},
+  'check-conn':()=>checkConnection(),
+  'save-settings':()=>{
+    draft.modelsCache=settings.modelsCache;
+    settings=clone(draft);saveSettings();
+    toast('تم حفظ الإعدادات ✓');updatePill();renderSettings();
+  },
+  'reset-settings':()=>{
+    settings=defaultSettings();saveSettings();draft=clone(settings);ui.check=null;lastCheck=null;persist('miqyas.check.v1',null);
+    updatePill();renderSettings();toast('تمت استعادة الإعدادات الافتراضية.',{type:'info'});
+  },
+  'toggle-key':el=>{
+    const f=$('#f-key');if(!f)return;
+    const show=f.type==='password';f.type=show?'text':'password';
+    el.innerHTML=icon(show?'eyeoff':'eye',15);
+  },
+  'pick-model':el=>{
+    const m=el.dataset.model;draft.conn[draft.provider].model=m;
+    const f=$('#f-model');if(f)f.value=m;
+    toast(`تم اختيار النموذج ${m} — لا تنسَ الحفظ.`,{type:'info'});
+  },
+  'copy-cmd':async el=>{if(await copyText(el.dataset.cmd))toast('نُسخ الأمر إلى الحافظة.');},
+  'chart-metric':el=>{ui.chartMetric=el.dataset.m;
+    $$('#chart-seg button').forEach(b=>b.classList.toggle('active',b.dataset.m===ui.chartMetric));
+    const box=$('#chart-box');if(box)box.innerHTML=chartHTML();},
+  'toggle-run':el=>{ui.expandedRun=ui.expandedRun===el.dataset.id?null:el.dataset.id;refreshHistory();},
+  'del-run':el=>{
+    const idx=runs.findIndex(r=>r.id===el.dataset.id);if(idx<0)return;
+    const [r]=runs.splice(idx,1);saveRuns();renderDash();
+    toast('حُذفت النتيجة.',{type:'warn',action:'تراجع',dur:6000,onAction:()=>{runs.splice(Math.min(idx,runs.length),0,r);saveRuns();renderCurrent();}});
+  },
+  'clear-runs':()=>{
+    if(!runs.length)return;
+    const snap=runs.slice();runs=[];saveRuns();renderDash();
+    toast('تم مسح سجل الجلسات بالكامل.',{type:'warn',action:'تراجع',dur:6500,onAction:()=>{runs=snap;saveRuns();renderCurrent();}});
+  },
+  'export-json':()=>exportJSON(),
+  'export-csv':()=>exportCSV(),
+  'drawer-close':()=>closeDrawer(),
+  'drawer-backdrop':()=>{if(session&&session.active)return;closeDrawer();},
+  'drawer-stop':()=>{if(session&&session.active){session.canceled=true;if(session.controller)session.controller.abort();setDrawerStatus('stop','جارٍ الإيقاف…');}},
+  'drawer-rerun':()=>{if(session&&session.mode==='single'){const p=session.queue[0];closeDrawer(true);startSession([p],'single');}},
+  'drawer-copy':async()=>{
+    if(!session)return;
+    const text=session.results.map(r=>r.output).join('\n\n────────\n\n');
+    if(await copyText(text))toast('نُسخت المخرجات إلى الحافظة.');
+  },
+  'drawer-resume':()=>{if(session){session.consoleAuto=true;const c=$('#console');if(c)c.scrollTop=c.scrollHeight;const r=$('#resume-scroll');if(r)r.style.display='none';}},
+  'modal-close':()=>closeModal(),
+  'modal-backdrop':(el,e)=>{if(e.target===el)closeModal();},
+};
+
+document.body.addEventListener('click',e=>{
+  const el=e.target.closest('[data-action]');
+  if(!el)return;
+  const act=el.dataset.action;
+  if(ACTIONS[act]){
+    if(el.tagName!=='A')e.preventDefault();
+    e.stopPropagation();
+    ACTIONS[act](el,e);
+  }
+});
+document.body.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='prompt-search'){ui.search=t.value;renderGrid();return;}
+  if(t.dataset&&t.dataset.field&&draft){
+    draft.conn[draft.provider][t.dataset.field]=t.value;
+  }
+});
+document.body.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='hist-sort'){ui.sort=t.value;refreshHistory();return;}
+  if(t.id==='f-timeout'&&draft){draft.timeout=parseInt(t.value)||30;return;}
+  if(t.dataset&&t.dataset.field&&draft){draft.conn[draft.provider][t.dataset.field]=t.value;}
+});
+document.body.addEventListener('submit',e=>{
+  if(e.target.id==='prompt-form'){e.preventDefault();submitPromptForm(e.target);}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    if($('.modal-backdrop')){closeModal();return;}
+    if($('.drawer')){
+      if(session&&session.active){ACTIONS['drawer-stop']();}
+      else closeDrawer();
+      return;
+    }
+  }
+  if(e.key==='/'&&ui.view==='home'&&!$('.modal-backdrop')&&!$('.drawer')){
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(tag!=='INPUT'&&tag!=='TEXTAREA'&&tag!=='SELECT'){e.preventDefault();const s=$('#prompt-search');if(s)s.focus();}
+  }
+});
+document.body.addEventListener('mouseover',e=>{
+  const el=e.target.closest('[data-tt]');
+  if(el)showTip(el,e);
+});
+document.body.addEventListener('mouseout',e=>{
+  if(e.target.closest&&e.target.closest('[data-tt]'))hideTip();
+});
+window.addEventListener('scroll',hideTip,{passive:true});
+window.addEventListener('hashchange',route);
+
+/* ================================================================
+   INIT
+   ================================================================ */
+$$('[data-ic]').forEach(el=>{el.innerHTML=icon(el.dataset.ic,parseInt(el.dataset.sz)||17);});
+if(!location.hash)history.replaceState(null,'','#/');
+route();
+updatePill();
+setTimeout(()=>{deviceInfo=detectDevice();if(ui.view==='dashboard'){const b=$('#device-box');if(b)b.innerHTML=deviceHTML();}},60);
+</script>
+</body>
+</html>
